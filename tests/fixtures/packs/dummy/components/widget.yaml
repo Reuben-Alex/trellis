@@ -1,0 +1,16 @@
+id: dummy.widget
+domain: test
+title: Widget
+description: A test widget.
+signals: [widget]
+generator: template
+template: widget
+questions:
+  - id: colour
+    text: Which colour?
+    type: choice
+    options: [red, blue]
+  - id: owner
+    text: Who owns the widgets?
+    type: text
+    shared: test.owner
