@@ -1,0 +1,38 @@
+id: agentic.tool.mcp-toolbox
+domain: agentic
+title: MCP Toolbox for Databases
+description: A self-hosted MCP server on Cloud Run that exposes a client database to an agent as governed tools.
+signals:
+- client database
+- Cloud SQL
+- AlloyDB
+- Spanner
+- Postgres
+- query operational database
+route: self-hosted-mcp
+stage:
+  value: unknown
+  verified_on: '2026-11-10'
+  source_url: https://github.com/googleapis/mcp-toolbox
+generator: template
+template: mcp_toolbox
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: mcp_url
+  text: MCP server URL
+  type: text
+- id: database
+  text: Which database does it front?
+  type: choice
+  options:
+  - alloydb
+  - cloud-sql-postgres
+  - cloud-sql-mysql
+  - spanner
+  - bigquery
+  - postgres
+  - other
+manual_steps:
+- Deploy the toolbox to Cloud Run (see connectors/<name>/README.md) and set its URL in the agent's tool wiring.

@@ -1,0 +1,23 @@
+id: agentic.tool.vendor-mcp.slack
+domain: agentic
+title: Slack tools (vendor MCP server)
+description: Lets an agent use Slack through the vendor's official MCP server. No Trellis template yet.
+signals:
+- Slack
+- send Slack messages
+- channel search
+route: vendor-mcp
+stage:
+  value: unknown
+  verified_on: '2026-11-10'
+  source_url: https://docs.slack.dev/ai/slack-mcp-server/
+generator: none
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: mcp_url
+  text: MCP server URL
+  type: text
+manual_steps:
+- Register an OAuth client with the vendor and configure tool authentication in app/trellis_tools.py.

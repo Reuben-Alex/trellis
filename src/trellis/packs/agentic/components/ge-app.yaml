@@ -1,0 +1,72 @@
+id: agentic.ge-app
+domain: agentic
+title: Gemini Enterprise app
+description: A Gemini Enterprise app (formerly Agentspace) with licences and identity settings, where employees search and use agents.
+signals:
+- Gemini Enterprise
+- Agentspace
+- enterprise search portal
+- employee assistant
+- intranet search
+route: none
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini/enterprise/docs/editions
+generator: composed
+questions:
+- id: ge_location
+  text: Which Gemini Enterprise location will the app use?
+  type: choice
+  options:
+  - global
+  - us
+  - eu
+  - other
+  shared: ge.location
+- id: ge_edition
+  text: Which Gemini Enterprise edition is the client licensed for?
+  type: choice
+  options:
+  - business
+  - standard
+  - plus
+  - frontline
+  - payg
+  shared: ge.edition
+- id: idp
+  text: Which identity provider does the client's workforce sign in with?
+  type: choice
+  options:
+  - google
+  - entra
+  - other
+  shared: identity.idp
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options: &id001
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency
+- id: vpc_sc
+  text: Does the client require VPC Service Controls?
+  type: choice
+  options: *id001
+  shared: security.vpc_sc
+- id: existing_data_stores
+  text: Does the client already have Gemini Enterprise data stores in this project?
+  type: choice
+  options: *id001
+  shared: ge.existing_data_stores
+manual_steps:
+- Import default_assistant with terraform import before the first apply (see infra/README.md).

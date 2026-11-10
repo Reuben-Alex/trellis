@@ -1,0 +1,20 @@
+id: agentic.a2a-agent-external
+domain: agentic
+title: External A2A agent
+description: An agent hosted outside Agent Runtime and registered in Gemini Enterprise through the Agent2Agent protocol. Google's pages disagree on whether registration is GA.
+signals:
+- A2A
+- agent-to-agent
+- third-party agent
+- partner agent
+- existing agent on another platform
+route: none
+stage:
+  value: unknown
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini/enterprise/docs/register-and-manage-an-a2a-agent
+generator: none
+questions:
+- id: host
+  text: Where is the agent hosted?
+  type: text

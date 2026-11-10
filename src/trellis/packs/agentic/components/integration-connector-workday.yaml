@@ -1,0 +1,22 @@
+id: agentic.integration-connector.workday
+domain: agentic
+title: Workday via Integration Connectors
+description: Reaches Workday through Google Cloud Integration Connectors and Application Integration. Billed per connection node-hour, including when idle.
+signals:
+- Workday integration
+- Workday without MCP
+- HR system integration
+route: integration-connectors
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/integration-connectors/docs/connector-reference-overview
+generator: none
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: region
+  text: Which region will the connection run in?
+  type: text
+  default: us-central1

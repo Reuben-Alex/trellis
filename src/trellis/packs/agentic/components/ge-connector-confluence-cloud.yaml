@@ -1,0 +1,46 @@
+id: agentic.ge-connector.confluence-cloud
+domain: agentic
+title: Gemini Enterprise Confluence Cloud connector
+description: A native Gemini Enterprise connector that makes Confluence Cloud content searchable with the source system's permissions.
+signals:
+- Confluence
+- wiki pages
+- knowledge base in Confluence
+route: ge-native
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini/enterprise/docs/connectors/confluence-cloud
+generator: composed
+questions:
+- id: mode
+  text: Ingest content into a data store, or federated search only?
+  type: choice
+  options:
+  - ingestion
+  - federated
+- id: actions
+  text: Should users be able to take actions in this system from Gemini Enterprise?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: idp
+  text: Which identity provider does the client's workforce sign in with?
+  type: choice
+  options:
+  - google
+  - entra
+  - other
+  shared: identity.idp
+- id: ge_location
+  text: Which Gemini Enterprise location will the app use?
+  type: choice
+  options:
+  - global
+  - us
+  - eu
+  - other
+  shared: ge.location
+manual_steps:
+- Create the connector's OAuth or app registration in the source system and place the credentials in Secret Manager.

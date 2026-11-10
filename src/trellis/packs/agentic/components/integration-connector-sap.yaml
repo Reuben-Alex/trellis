@@ -1,0 +1,23 @@
+id: agentic.integration-connector.sap
+domain: agentic
+title: SAP via Integration Connectors
+description: Reaches SAP through Google Cloud Integration Connectors and Application Integration. Billed per connection node-hour, including when idle.
+signals:
+- SAP
+- S/4HANA
+- ERP data
+- SuccessFactors
+route: integration-connectors
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/integration-connectors/docs/connector-reference-overview
+generator: none
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: region
+  text: Which region will the connection run in?
+  type: text
+  default: us-central1

@@ -1,0 +1,33 @@
+id: agentic.ge-connector.custom-mcp
+domain: agentic
+title: Gemini Enterprise custom MCP connector
+description: Connects a custom MCP server to Gemini Enterprise as a data store with actions. Disabled by an org policy by default.
+signals:
+- custom MCP server in Gemini Enterprise
+- bring your own MCP
+- internal tool in Gemini Enterprise
+route: ge-native
+stage:
+  value: unknown
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini/enterprise/docs/connectors/custom-mcp-server/import-govern-mcp-server-agent-registry
+generator: none
+questions:
+- id: custom_mcp_policy
+  text: Has the client confirmed it will lift the org policy that disables custom MCP connectors?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: ge.custom_mcp_policy_confirmed
+- id: ge_location
+  text: Which Gemini Enterprise location will the app use?
+  type: choice
+  options:
+  - global
+  - us
+  - eu
+  - other
+  shared: ge.location
+manual_steps:
+- Create the connector's OAuth or app registration in the source system and place the credentials in Secret Manager.

@@ -1,0 +1,24 @@
+id: agentic.tool.vendor-mcp.salesforce
+domain: agentic
+title: Salesforce tools (hosted MCP server)
+description: Lets an agent read and update Salesforce records through Salesforce's hosted MCP servers (Enterprise Edition and above).
+signals:
+- Salesforce
+- CRM records
+- opportunities
+- accounts and contacts
+route: vendor-mcp
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://developer.salesforce.com/blogs/2026/04/salesforce-hosted-mcp-servers-are-now-generally-available
+generator: composed
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: mcp_url
+  text: MCP server URL
+  type: text
+manual_steps:
+- Register an OAuth client with the vendor and configure tool authentication in app/trellis_tools.py.

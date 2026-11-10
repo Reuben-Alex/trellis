@@ -1,0 +1,23 @@
+id: agentic.tool.gcp-mcp.bigquery
+domain: agentic
+title: BigQuery tools (Google-managed MCP)
+description: Lets an agent query BigQuery through Google's managed remote MCP server.
+signals:
+- BigQuery
+- query the data warehouse
+- analytics data
+- SQL over warehouse data
+route: gcp-mcp
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/mcp/supported-products
+generator: composed
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: mcp_url
+  text: MCP server URL
+  type: text
+  default: https://bigquery.googleapis.com/mcp

@@ -1,0 +1,52 @@
+id: agentic.adk-agent-runtime
+domain: agentic
+title: ADK agent on Agent Runtime
+description: A custom Python agent built with the Agent Development Kit and hosted on Agent Runtime (formerly Vertex AI Agent Engine).
+signals:
+- custom agent
+- AI assistant
+- agent on Agent Engine
+- Agent Runtime
+- ADK agent
+- conversational agent
+route: none
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/runtime
+generator: agents_cli
+template: agent_overlay
+questions:
+- id: purpose
+  text: 'One sentence: what does this agent do?'
+  type: text
+- id: region
+  text: Which region will the agent run in?
+  type: text
+  default: us-central1
+- id: google_search_grounding
+  text: Should the agent ground answers with Google Search?
+  type: choice
+  options: &id001
+  - 'yes'
+  - 'no'
+- id: expected_qpm
+  text: Expected peak queries per minute
+  type: text
+  default: '10'
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options: *id001
+  shared: security.cmek
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency
+manual_steps:
+- Implement the Model Armor check in app/trellis_guard.py; console settings do not cover custom agents.

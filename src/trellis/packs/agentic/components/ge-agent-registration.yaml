@@ -1,0 +1,25 @@
+id: agentic.ge-agent-registration
+domain: agentic
+title: Agent registration in Gemini Enterprise
+description: Registers a deployed ADK agent in a Gemini Enterprise app so employees can use it from the agent gallery.
+signals:
+- agent available in Gemini Enterprise
+- register agent
+- agent gallery
+- publish agent to employees
+route: none
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini/enterprise/docs/register-and-manage-an-adk-agent
+generator: composed
+questions:
+- id: agent
+  text: Instance name of the agent to register
+  type: text
+- id: user_oauth
+  text: Must the agent act on behalf of the signed-in user (OAuth)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

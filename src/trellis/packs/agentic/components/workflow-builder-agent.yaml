@@ -1,0 +1,20 @@
+id: agentic.workflow-builder-agent
+domain: agentic
+title: Workflow Builder agent (no-code)
+description: A no-code agent or workflow built in Gemini Enterprise's Workflow Builder (formerly Agent Designer). Built in the UI; cannot be scaffolded.
+signals:
+- no-code agent
+- Agent Designer
+- Workflow Builder
+- business users build agents
+- scheduled workflow
+route: none
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://docs.cloud.google.com/gemini/enterprise/docs/agent-designer
+generator: none
+questions:
+- id: owner
+  text: Which client team will build and own these?
+  type: text

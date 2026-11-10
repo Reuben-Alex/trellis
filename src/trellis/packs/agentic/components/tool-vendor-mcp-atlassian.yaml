@@ -1,0 +1,26 @@
+id: agentic.tool.vendor-mcp.atlassian
+domain: agentic
+title: Atlassian tools (Rovo MCP server)
+description: Lets an agent read and update Jira and Confluence through Atlassian's official remote MCP server.
+signals:
+- Jira
+- Confluence
+- Atlassian
+- create Jira issues
+- ticket lookup
+route: vendor-mcp
+stage:
+  value: ga
+  verified_on: '2026-11-10'
+  source_url: https://developer.atlassian.com/cloud/rovo-mcp/
+generator: composed
+questions:
+- id: agent
+  text: Instance name of the agent that uses this tool
+  type: text
+- id: mcp_url
+  text: MCP server URL
+  type: text
+  default: https://mcp.atlassian.com/v2/mcp
+manual_steps:
+- Register an OAuth client with the vendor and configure tool authentication in app/trellis_tools.py.
