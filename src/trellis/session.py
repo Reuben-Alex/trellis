@@ -7,19 +7,23 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from trellis import interview, manifest as mf
+from trellis import docs, interview, manifest as mf
 from trellis.catalogue import Catalogue
 from trellis.generators.base import Generator
 from trellis.io import IO
 from trellis.llm import LLM, RequirementChange, RequirementDraft
 from trellis.manifest import Manifest
+from trellis.rules import run_rules
 from trellis.update import plan_update, scaffold_blockers
 
 COMMANDS = {
     "/status": "show where this engagement stands",
     "/ingest <files...>": "add documents and extract requirements",
+    "/assess": "map requirements to components, answer questions, check feasibility",
+    "/revisit <target>": "change an earlier answer or assumption",
     "/quit": "leave the session",
 }
+ANYTHING_ELSE = "Anything else you type is treated as a question about this engagement's documents."
 
 
 class Session:
@@ -75,10 +79,13 @@ class Session:
             "/ingest": lambda args: self.cmd_ingest([Path(a) for a in args])
             if args
             else self.io.show("Usage: /ingest <files...>"),
+            "/assess": lambda args: self.cmd_assess(),
+            "/revisit": lambda args: self.cmd_revisit(args[0] if args else ""),
         }
 
     def _help(self) -> str:
-        return "Commands:\n" + "\n".join(f"- `{name}` — {text}" for name, text in COMMANDS.items())
+        lines = [f"- `{name}` — {text}" for name, text in COMMANDS.items()]
+        return "Commands:\n" + "\n".join(lines) + f"\n\n{ANYTHING_ELSE}"
 
     def dispatch(self, line: str) -> bool:
         line = line.strip()
@@ -106,7 +113,141 @@ class Session:
         return True
 
     def _free_text(self, line: str) -> None:
-        self.io.show(self._help())
+        if self.manifest is None:
+            self.io.show("Open an engagement first.")
+        else:
+            self.ask(line)
+
+    def ask(self, question: str) -> None:
+        documents = [self.dir / "documents" / d.filename for d in self.manifest.documents]
+        try:
+            self.io.show(self.llm.answer_question(question, self.manifest, documents))
+        except Exception as e:
+            self.io.show(f"Could not answer that: {e}")
+
+    # -- /assess ----------------------------------------------------------
+
+    def cmd_assess(self) -> None:
+        self._map_requirements()
+        self._interview_and_report()
+
+    def _map_requirements(self) -> None:
+        m, cat = self.manifest, self.catalogue
+        unmapped = interview.unmapped_requirements(m)
+        if not unmapped:
+            return
+        try:
+            proposals = self.llm.map_requirements(unmapped, cat.components())
+        except Exception as e:
+            self.io.show(f"Could not map requirements: {e}")
+            return
+        groups: dict[tuple[str, ...], list] = {}
+        for p in proposals:
+            reason = interview.validate_proposal(m, cat, p)
+            if reason:
+                self.io.show(f"Ignored proposal for {p.catalogue_id}: {reason}")
+            else:
+                groups.setdefault(tuple(sorted(p.requirement_ids)), []).append(p)
+
+        texts = {r.id: r.text for r in m.requirements}
+        for req_ids, group in groups.items():
+            # Re-check: an earlier group may have taken an instance name.
+            still_valid = []
+            for p in group:
+                reason = interview.validate_proposal(m, cat, p)
+                if reason:
+                    self.io.show(f"Ignored proposal for {p.catalogue_id}: {reason}")
+                else:
+                    still_valid.append(p)
+            if not still_valid:
+                continue
+            group = interview.sort_proposals(still_valid, cat)
+            lines =[f"For {', '.join(f'{r} ({texts[r]})' for r in req_ids)}:"]
+            for p in group:
+                e = cat.get(p.catalogue_id)
+                stage = f", {e.stage.value}" if e.stage else ""
+                lines.append(f"- `{p.catalogue_id}` as **{p.instance_name}** — {e.title} (route: {e.route}{stage}). {p.rationale}")
+            self.io.show("\n".join(lines))
+            if len(group) == 1:
+                chosen = group[0] if self.io.ask_choice("Accept this component?", ["accept", "skip"]) == "accept" else None
+            else:
+                pick = self.io.ask_choice("Which option?", [p.catalogue_id for p in group] + ["skip"])
+                chosen = next((p for p in group if p.catalogue_id == pick), None)
+            if chosen is None:
+                continue
+            interview.apply_mapping(m, chosen, self.today(), alternatives=[p for p in group if p is not chosen])
+            self._save()
+
+    def _interview_and_report(self) -> None:
+        m, cat = self.manifest, self.catalogue
+        while pending := interview.pending_questions(m, cat):
+            pq = pending[0]
+            prompt = f"[{'all components' if pq.is_shared else pq.instance.instance_name}] {pq.question.text}"
+            if pq.question.type == "choice":
+                value = self.io.ask_choice(prompt, pq.question.options)
+            else:
+                value = self.io.ask_text(prompt, default=pq.question.default)
+            try:
+                interview.apply_answer(m, pq, value)
+            except interview.InterviewError as e:
+                self.io.show(str(e))
+                continue
+            self._save()
+
+        for a in [a for a in m.assumptions if a.status == "open"]:
+            verdict = self.io.ask_choice(f"Assumption {a.id}: {a.statement}", ["confirm", "reject", "defer"])
+            if verdict != "defer":
+                interview.resolve_assumption(m, a.id, "confirmed" if verdict == "confirm" else "rejected", self.operator, self.today())
+                self._save()
+
+        risks = run_rules(m, cat, self.today())
+        for r in risks:
+            if r.severity == "blocker" and not r.acknowledged:
+                self.io.show(f"**Blocker** `{r.rule_id}` ({r.evidence}): {r.message}")
+                r.acknowledged = self.io.ask_choice("Acknowledge this blocker?", ["yes", "no"]) == "yes"
+        self._save()
+
+        try:
+            summary = self.llm.draft_prose("assessment-summary", m)
+        except Exception as e:
+            summary = ""
+            self.io.show(f"Could not draft the summary: {e}")
+        path = self.dir / "assessment.md"
+        path.write_text(docs.render_assessment(m, cat, summary=summary), encoding="utf-8", newline="\n")
+        if risks:
+            table = "\n".join(f"| {r.severity} | {r.rule_id} | {r.evidence} | {r.message} |" for r in risks)
+            self.io.show(f"| Severity | Rule | Evidence | Finding |\n|---|---|---|---|\n{table}")
+        else:
+            self.io.show("No risks found.")
+        self.io.show(f"Assessment written to {path}")
+
+    # -- /revisit ---------------------------------------------------------
+
+    def _revisit_targets(self) -> list[str]:
+        m = self.manifest
+        return (
+            [f"{c.instance_name}.{q}" for c in m.components for q in c.answers]
+            + list(m.shared_answers)
+            + [a.id for a in m.assumptions]
+        )
+
+    def cmd_revisit(self, target: str) -> None:
+        m = self.manifest
+        assumption = next((a for a in m.assumptions if a.id == target), None)
+        instance_name, _, question_id = target.partition(".")
+        instance = m.component(instance_name)
+        if assumption is not None:
+            assumption.status, assumption.confirmed_by, assumption.confirmed_on = "open", None, None
+        elif target in m.shared_answers:
+            del m.shared_answers[target]
+        elif instance is not None and question_id in instance.answers:
+            del instance.answers[question_id]
+        else:
+            targets = self._revisit_targets()
+            self.io.show("Usage: /revisit <target>. Valid targets: " + (", ".join(targets) or "none yet"))
+            return
+        self._save()
+        self._interview_and_report()
 
     def run(self) -> None:
         while True:

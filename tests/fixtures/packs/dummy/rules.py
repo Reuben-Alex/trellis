@@ -10,6 +10,15 @@ def blue_widget(ctx):
     ]
 
 
+@rule(id="dummy.red-widget", severity="blocker")
+def red_widget(ctx):
+    return [
+        Finding(message="Red widgets are not allowed.", evidence=i.instance_name)
+        for i in ctx.instances("dummy.widget")
+        if i.answers.get("colour") == "red"
+    ]
+
+
 @rule(id="dummy.broken", severity="info")
 def broken(ctx):
     if ctx.instances("dummy.widget"):
