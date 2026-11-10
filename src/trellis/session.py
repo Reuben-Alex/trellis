@@ -21,6 +21,8 @@ COMMANDS = {
     "/ingest <files...>": "add documents and extract requirements",
     "/assess": "map requirements to components, answer questions, check feasibility",
     "/revisit <target>": "change an earlier answer or assumption",
+    "/remove <instance>": "remove a component that was mapped by mistake",
+    "/withdraw <requirement-id>": "mark a requirement as no longer wanted",
     "/scaffold <repo-path>": "generate the client repo",
     "/update": "apply changes since the last scaffold to the client repo",
     "/quit": "leave the session",
@@ -87,6 +89,8 @@ class Session:
             if args
             else self.io.show("Usage: /scaffold <repo-path>"),
             "/update": lambda args: self.cmd_update(),
+            "/remove": lambda args: self.cmd_remove(args[0] if args else ""),
+            "/withdraw": lambda args: self.cmd_withdraw(args[0] if args else ""),
         }
 
     def _help(self) -> str:
@@ -186,10 +190,28 @@ class Session:
 
     def _interview_and_report(self) -> None:
         m, cat = self.manifest, self.catalogue
-        while pending := interview.pending_questions(m, cat):
+        skipped: set[tuple[str, str]] = set()
+        while True:
+            pending = [
+                pq
+                for pq in interview.pending_questions(m, cat)
+                if (pq.instance.instance_name, pq.question.id) not in skipped
+            ]
+            if not pending:
+                break
             pq = pending[0]
             prompt = f"[{'all components' if pq.is_shared else pq.instance.instance_name}] {pq.question.text}"
-            if pq.question.type == "choice":
+            if pq.question.type == "instance":
+                candidates = interview.instance_candidates(m, pq)
+                if not candidates:
+                    self.io.show(
+                        f'Skipped "{pq.question.text}" for {pq.instance.instance_name}: there is no component it can '
+                        "refer to yet. Map one, then run /assess again."
+                    )
+                    skipped.add((pq.instance.instance_name, pq.question.id))
+                    continue
+                value = self.io.ask_choice(prompt, candidates)
+            elif pq.question.type == "choice":
                 value = self.io.ask_choice(prompt, pq.question.options)
             else:
                 value = self.io.ask_text(prompt, default=pq.question.default)
@@ -266,6 +288,33 @@ class Session:
             except (KeyboardInterrupt, EOFError):
                 # Every confirmed answer is already saved, so stopping mid-command loses nothing.
                 self.io.show("Cancelled. Answers given so far are saved.")
+            except Exception as e:  # a failed command must not end the session
+                self.io.show(f"Something went wrong: {type(e).__name__}: {e}")
+
+    # -- /remove and /withdraw ---------------------------------------------
+
+    def _after_structural_change(self) -> None:
+        run_rules(self.manifest, self.catalogue, self.today())
+        self._save()
+
+    def cmd_remove(self, instance_name: str) -> None:
+        try:
+            interview.remove_component(self.manifest, instance_name)
+        except interview.InterviewError as e:
+            names = ", ".join(c.instance_name for c in self.manifest.components) or "none"
+            self.io.show(f"Cannot remove: {e}. Components: {names}")
+            return
+        self._after_structural_change()
+        self.io.show(f"Removed {instance_name}. Run /assess to map anything it covered.")
+
+    def cmd_withdraw(self, requirement_id: str) -> None:
+        try:
+            interview.withdraw_requirement(self.manifest, requirement_id)
+        except interview.InterviewError as e:
+            self.io.show(f"Cannot withdraw: {e}.")
+            return
+        self._after_structural_change()
+        self.io.show(f"Withdrew {requirement_id}.")
 
     # -- /scaffold and /update ---------------------------------------------
 
@@ -284,7 +333,7 @@ class Session:
     def cmd_scaffold(self, repo: Path) -> None:
         m = self.manifest
         run_rules(m, self.catalogue, self.today())
-        blockers = scaffold_blockers(m)
+        blockers = scaffold_blockers(m, self.catalogue)
         if blockers:
             self.io.show("Cannot scaffold yet:\n" + "\n".join(f"- {b}" for b in blockers))
             return
@@ -293,6 +342,11 @@ class Session:
         except Exception as e:
             overview = ""
             self.io.show(f"Could not draft the architecture overview: {e}")
+        if overview:
+            # Model text goes into client-facing docs only if the operator has seen and accepted it.
+            self.io.show(f"Drafted architecture overview:\n\n{overview}")
+            if self.io.ask_choice("Use this overview in docs/architecture.md?", ["accept", "skip"]) == "skip":
+                overview = ""
         try:
             scaffold(m, self.catalogue, repo, self.generators, self.today(), overview=overview)
         except ScaffoldError as e:
@@ -317,6 +371,8 @@ class Session:
         lines += [f"- changed: {n}" for n in diff.changed]
         if diff.shared_changed:
             lines.append("- shared answers changed")
+        if diff.docs_changed:
+            lines.append("- requirements, assumptions or decisions changed (documents will be re-rendered)")
         self.io.show("\n".join(lines))
         if self.io.ask_choice("Apply this update?", ["yes", "no"]) == "no":
             return
@@ -344,7 +400,7 @@ class Session:
         unmapped = interview.unmapped_requirements(m)
         pending = interview.pending_questions(m, self.catalogue)
         open_assumptions = [a for a in m.assumptions if a.status == "open"]
-        blockers = scaffold_blockers(m)
+        blockers = scaffold_blockers(m, self.catalogue)
         by_severity = {s: sum(1 for r in m.risks if r.severity == s) for s in ("blocker", "high", "medium", "info")}
 
         if not m.active_requirements():
@@ -384,7 +440,8 @@ class Session:
             self.io.show(f"File not found: {path}")
             return
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        if any(d.sha256 == digest for d in m.documents):
+        existing = next((d for d in m.documents if d.sha256 == digest), None)
+        if existing and any(r.source.document_id == existing.id for r in m.requirements):
             self.io.show(f"Already ingested: {path.name}")
             return
         try:
@@ -393,14 +450,18 @@ class Session:
             self.io.show(f"Could not read {path.name}: {e}")
             return
 
-        doc_id = mf.next_id("D", (d.id for d in m.documents))
-        dest = self.dir / "documents" / path.name
-        if dest.exists():
-            dest = dest.with_name(f"{doc_id}-{path.name}")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, dest)
-        m.documents.append(mf.Document(id=doc_id, filename=dest.name, sha256=digest, added=self.today()))
-        self._save()
+        if existing:
+            # Recorded earlier, but none of its requirements were accepted: go through it again.
+            doc_id = existing.id
+        else:
+            doc_id = mf.next_id("D", (d.id for d in m.documents))
+            dest = self.dir / "documents" / path.name
+            if dest.exists():
+                dest = dest.with_name(f"{doc_id}-{path.name}")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, dest)
+            m.documents.append(mf.Document(id=doc_id, filename=dest.name, sha256=digest, added=self.today()))
+            self._save()
 
         if not drafts:
             self.io.show(

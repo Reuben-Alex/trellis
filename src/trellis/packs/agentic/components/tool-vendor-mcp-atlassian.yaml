@@ -16,8 +16,9 @@ stage:
 generator: composed
 questions:
 - id: agent
-  text: Instance name of the agent that uses this tool
-  type: text
+  text: Which agent uses this tool?
+  type: instance
+  instance_of: agentic.adk-agent
 - id: mcp_url
   text: MCP server URL
   type: text

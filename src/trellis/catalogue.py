@@ -19,10 +19,12 @@ class CatalogueError(Exception):
 class Question(BaseModel):
     id: str
     text: str
-    type: Literal["choice", "text"]
+    type: Literal["choice", "text", "instance"]
     options: list[str] = []
     default: str | None = None
     shared: str | None = None
+    # type "instance": the answer must be the name of an instance whose catalogue id starts with this.
+    instance_of: str | None = None
 
 
 class Stage(BaseModel):
@@ -97,6 +99,8 @@ def _load_component(path: Path, pack_name: str, pack_dir: Path) -> Component:
     for q in c.questions:
         if q.type == "choice" and not q.options:
             raise CatalogueError(f"{path}: choice question '{q.id}' has no options")
+        if q.type == "instance" and (not q.instance_of or q.shared):
+            raise CatalogueError(f"{path}: instance question '{q.id}' needs instance_of and cannot be shared")
     if c.generator == "template" and not c.template:
         raise CatalogueError(f"{path}: generator 'template' needs a template name")
     if c.template and not (pack_dir / "templates" / c.template).is_dir():

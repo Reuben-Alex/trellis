@@ -318,6 +318,17 @@ Each spike produces a short written finding appended to this spec. Any finding t
 - The foundations, data platform, and ML and search packs ship **no feasibility rules** in cycle 1. A rule must cite a verified source, and the research so far covered only the agentic stack. Those packs still drive the interview and appear in the assessment.
 - The Gemini model id has no default; `TRELLIS_MODEL` must be set.
 
+### Amendments from the whole-branch review (2026-11-10)
+
+- `/scaffold` and `/update` also refuse while any interview question is unanswered. The feasibility rules are silent on missing answers, so generating then would bypass them.
+- Questions may have `type: instance` with `instance_of`: the answer must name an existing component. All "which agent" questions use it, and a dangling reference is a blocker.
+- New commands `/remove <instance>` and `/withdraw <requirement-id>`.
+- A snapshot carries a digest of requirements, assumptions and decisions, so `/update` runs when only those changed and the three documents are re-rendered.
+- The drafted architecture overview is shown to the operator and used only if accepted.
+- A document whose requirements were never accepted can be ingested again.
+- A failed scaffold leaves the target absent, or empty if it existed; git identity is checked before generating.
+- Any unexpected error inside a command is shown and the session continues.
+
 ## 12. Out of scope for cycle 1
 
 - Templates for foundations, data platform, and ML and search (later cycles, one spec each).

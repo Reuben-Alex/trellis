@@ -15,8 +15,9 @@ stage:
 generator: composed
 questions:
 - id: agent
-  text: Instance name of the agent to register
-  type: text
+  text: Which agent should be registered?
+  type: instance
+  instance_of: agentic.adk-agent
 - id: user_oauth
   text: Must the agent act on behalf of the signed-in user (OAuth)?
   type: choice

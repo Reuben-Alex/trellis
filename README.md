@@ -39,7 +39,9 @@ engagement's documents.
 | `/ingest <files...>` | Adds PDF, DOCX, TXT or MD documents and extracts requirements for you to confirm. For a later document it shows what was added, changed or contradicted. |
 | `/assess` | Proposes components for each requirement, asks their questions, runs the feasibility rules and writes `assessment.md`. Safe to re-run. |
 | `/revisit <target>` | Changes an earlier answer (`helpdesk.region`), a shared answer (`identity.idp`) or an assumption (`A-003`). |
-| `/scaffold <repo-path>` | Generates the client repo. Refuses while a blocking assumption is open or a blocker is unacknowledged. |
+| `/remove <instance>` | Removes a component that was mapped by mistake. Run `/assess` afterwards to map what it covered. |
+| `/withdraw <requirement-id>` | Marks a requirement as no longer wanted. |
+| `/scaffold <repo-path>` | Generates the client repo. Refuses while a question is unanswered, a blocking assumption is open or a blocker is unacknowledged. Shows the drafted architecture overview and asks before using it. |
 | `/update` | Applies changes since the last scaffold to the existing repo. |
 | `/status` | Shows where the engagement stands and the suggested next step. |
 | `/quit` | Leaves the session. |
@@ -93,7 +95,9 @@ an integration `route`, a launch `stage` with the date and URL it was verified f
 - `composed`: rendered inside another template
 - `none`: assessment only
 
-A question marked `shared: <key>` is asked once per engagement. A rule is a function decorated with
+A question marked `shared: <key>` is asked once per engagement. A question of `type: instance` with
+`instance_of: <id prefix>` must be answered with the name of an existing component, and is offered as a
+list. A rule is a function decorated with
 `@rule(id=..., severity=...)` that receives a context (`ctx.manifest`, `ctx.shared(key)`,
 `ctx.instances(prefix)`) and returns `Finding` objects; cite the page each platform claim comes from.
 

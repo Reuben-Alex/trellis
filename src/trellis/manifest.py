@@ -1,5 +1,7 @@
 """Engagement manifest: the single source of truth for one engagement."""
 
+import hashlib
+import json
 import os
 import re
 from collections.abc import Iterable
@@ -75,6 +77,8 @@ class Decision(BaseModel):
 class Snapshot(BaseModel):
     components: list[ComponentInstance] = []
     shared_answers: dict[str, str] = {}
+    # Digest of requirements, assumptions and decisions: the inputs to the generated docs.
+    content_hash: str = ""
 
 
 class ScaffoldState(BaseModel):
@@ -111,7 +115,12 @@ class Manifest(BaseModel):
         return Snapshot(
             components=[c.model_copy(deep=True) for c in self.components],
             shared_answers=dict(self.shared_answers),
+            content_hash=self._content_hash(),
         )
+
+    def _content_hash(self) -> str:
+        payload = self.model_dump(mode="json", include={"requirements", "assumptions", "decisions"})
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 class ComponentDiff(BaseModel):
@@ -119,10 +128,11 @@ class ComponentDiff(BaseModel):
     removed: list[str]
     changed: list[str]
     shared_changed: bool
+    docs_changed: bool = False
 
     @property
     def empty(self) -> bool:
-        return not (self.added or self.removed or self.changed or self.shared_changed)
+        return not (self.added or self.removed or self.changed or self.shared_changed or self.docs_changed)
 
 
 def load(path: Path) -> Manifest:
@@ -183,4 +193,5 @@ def diff_snapshots(old: Snapshot, new: Snapshot) -> ComponentDiff:
             and (after[n].catalogue_id, after[n].answers) != (before[n].catalogue_id, before[n].answers)
         ],
         shared_changed=old.shared_answers != new.shared_answers,
+        docs_changed=old.content_hash != new.content_hash,
     )

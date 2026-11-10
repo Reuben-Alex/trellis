@@ -15,8 +15,9 @@ stage:
 generator: none
 questions:
 - id: agent
-  text: Instance name of the agent that uses this tool
-  type: text
+  text: Which agent uses this tool?
+  type: instance
+  instance_of: agentic.adk-agent
 - id: region
   text: Which region will the connection run in?
   type: text

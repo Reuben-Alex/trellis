@@ -15,7 +15,7 @@ def cat():
 
 @pytest.fixture
 def scaffolded(tmp_path, cat):
-    m = manifest_with(ci("w1", colour="blue"))
+    m = manifest_with(ci("w1", colour="blue"), shared={"test.owner": "pat"})
     repo = tmp_path / "client-repo"
     scaffold(m, cat, repo, GENS, D, overview="Overview v1.")
     return m, repo
@@ -57,7 +57,7 @@ def test_scaffold_refuses_non_empty_dir(tmp_path, cat):
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "keep.txt").write_text("x", encoding="utf-8")
-    m = manifest_with(ci("w1", colour="blue"))
+    m = manifest_with(ci("w1", colour="blue"), shared={"test.owner": "pat"})
     with pytest.raises(ScaffoldError, match="not empty"):
         scaffold(m, cat, repo, GENS, D)
     assert list(repo.iterdir()) == [repo / "keep.txt"] and m.scaffold is None
@@ -66,12 +66,12 @@ def test_scaffold_refuses_non_empty_dir(tmp_path, cat):
 def test_scaffold_accepts_existing_empty_dir(tmp_path, cat):
     repo = tmp_path / "repo"
     repo.mkdir()
-    scaffold(manifest_with(ci("w1", colour="blue")), cat, repo, GENS, D)
+    scaffold(manifest_with(ci("w1", colour="blue"), shared={"test.owner": "pat"}), cat, repo, GENS, D)
     assert current_branch(repo) == "main"
 
 
 def test_scaffold_refuses_with_blockers(tmp_path, cat):
-    m = manifest_with(ci("w1", colour="blue"))
+    m = manifest_with(ci("w1", colour="blue"), shared={"test.owner": "pat"})
     m.assumptions = [Assumption(id="A-001", statement="open one")]
     with pytest.raises(ScaffoldError, match="A-001"):
         scaffold(m, cat, tmp_path / "repo", GENS, D)

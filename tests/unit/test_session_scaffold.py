@@ -32,6 +32,7 @@ def assessed(tmp_path, colour="blue", extra_inputs=()) -> Session:
 def test_scaffold_blocked_shows_reasons_and_creates_nothing(tmp_path):
     s = assessed(tmp_path, colour="red", extra_inputs=["no"])
     repo = tmp_path / "client-repo"
+    s.io.inputs = ["accept"]
     s.cmd_scaffold(repo)
     assert "dummy.red-widget" in s.io.shown[-1]
     assert not repo.exists() and s.manifest.scaffold is None
@@ -40,6 +41,7 @@ def test_scaffold_blocked_shows_reasons_and_creates_nothing(tmp_path):
 def test_scaffold_writes_repo_and_saves_state(tmp_path):
     s = assessed(tmp_path)
     repo = tmp_path / "client-repo"
+    s.io.inputs = ["accept"]
     s.cmd_scaffold(repo)
     assert "fake prose [architecture-overview]" in (repo / "docs/architecture.md").read_text(encoding="utf-8")
     assert git(repo, "status", "--porcelain") == "" and current_branch(repo) == "main"
@@ -53,6 +55,7 @@ def test_scaffold_error_is_shown_not_raised(tmp_path):
     repo = tmp_path / "client-repo"
     repo.mkdir()
     (repo / "keep.txt").write_text("x", encoding="utf-8")
+    s.io.inputs = ["accept"]
     s.cmd_scaffold(repo)
     assert "not empty" in s.io.shown[-1] and s.manifest.scaffold is None
 
@@ -60,6 +63,7 @@ def test_scaffold_error_is_shown_not_raised(tmp_path):
 def test_scaffold_then_update_flow(tmp_path):
     s = assessed(tmp_path)
     repo = tmp_path / "client-repo"
+    s.io.inputs = ["accept"]
     s.dispatch(f'/scaffold "{repo}"')
     s.clock["today"] = D2
     s.llm = FakeLLM(
@@ -82,6 +86,7 @@ def test_scaffold_then_update_flow(tmp_path):
 def test_update_declined_changes_nothing(tmp_path):
     s = assessed(tmp_path)
     repo = tmp_path / "client-repo"
+    s.io.inputs = ["accept"]
     s.cmd_scaffold(repo)
     s.manifest.component("w1").answers["colour"] = "blue-ish"
     s.io.inputs = ["no"]
@@ -91,6 +96,7 @@ def test_update_declined_changes_nothing(tmp_path):
 
 def test_update_with_nothing_changed(tmp_path):
     s = assessed(tmp_path)
+    s.io.inputs = ["accept"]
     s.cmd_scaffold(tmp_path / "client-repo")
     s.cmd_update()
     assert "Nothing has changed" in s.io.shown[-1]

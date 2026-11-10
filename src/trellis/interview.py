@@ -50,6 +50,16 @@ def pending_questions(m: Manifest, cat: Catalogue) -> list[PendingQuestion]:
     return pending
 
 
+def instance_candidates(m: Manifest, pq: PendingQuestion) -> list[str]:
+    """Instance names a question of type "instance" may be answered with."""
+    prefix = pq.question.instance_of or ""
+    return [
+        c.instance_name
+        for c in m.components
+        if c.catalogue_id.startswith(prefix) and c.instance_name != pq.instance.instance_name
+    ]
+
+
 def apply_answer(m: Manifest, pq: PendingQuestion, value: str) -> None:
     q = pq.question
     value = value.strip()
@@ -57,6 +67,8 @@ def apply_answer(m: Manifest, pq: PendingQuestion, value: str) -> None:
         value = q.default
     if q.type == "choice" and value not in q.options:
         raise InterviewError(f"'{value}' is not one of: {', '.join(q.options)}")
+    if q.type == "instance" and value not in instance_candidates(m, pq):
+        raise InterviewError(f"'{value}' is not an existing component it can refer to")
     if q.shared:
         m.shared_answers[q.shared] = value
     else:
@@ -136,3 +148,24 @@ def clear_answers(m: Manifest, instance_name: str) -> None:
 def unmapped_requirements(m: Manifest) -> list[Requirement]:
     mapped = {rid for c in m.components for rid in c.requirement_ids}
     return [r for r in m.active_requirements() if r.id not in mapped]
+
+
+def remove_component(m: Manifest, instance_name: str) -> None:
+    """Remove a component, and every reference other parts of the manifest hold to it."""
+    if m.component(instance_name) is None:
+        raise InterviewError(f"there is no component named '{instance_name}'")
+    m.components = [c for c in m.components if c.instance_name != instance_name]
+    for a in m.assumptions:
+        a.related_ids = [r for r in a.related_ids if r != instance_name]
+    for c in m.components:
+        # Answers that pointed at the removed instance are dropped so the question is asked again.
+        c.answers = {k: v for k, v in c.answers.items() if v != instance_name}
+
+
+def withdraw_requirement(m: Manifest, requirement_id: str) -> None:
+    req = next((r for r in m.requirements if r.id == requirement_id and r.status == "active"), None)
+    if req is None:
+        raise InterviewError(f"there is no active requirement '{requirement_id}'")
+    req.status = "withdrawn"
+    for c in m.components:
+        c.requirement_ids = [r for r in c.requirement_ids if r != requirement_id]

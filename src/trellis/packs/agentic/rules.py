@@ -149,7 +149,7 @@ def region_mismatch(ctx):
     return findings
 
 
-@rule(id="agentic.registration-target-missing", severity="high")
+@rule(id="agentic.registration-target-missing", severity="blocker")
 def registration_target_missing(ctx):
     agent_names = {a.instance_name for a in _agents(ctx)}
     candidates = ctx.instances(REGISTRATION) + ctx.instances("agentic.tool") + ctx.instances("agentic.integration-connector")
