@@ -14,13 +14,15 @@ from trellis.io import IO
 from trellis.llm import LLM, RequirementChange, RequirementDraft
 from trellis.manifest import Manifest
 from trellis.rules import run_rules
-from trellis.update import plan_update, scaffold_blockers
+from trellis.update import ScaffoldError, apply_update, plan_update, scaffold, scaffold_blockers
 
 COMMANDS = {
     "/status": "show where this engagement stands",
     "/ingest <files...>": "add documents and extract requirements",
     "/assess": "map requirements to components, answer questions, check feasibility",
     "/revisit <target>": "change an earlier answer or assumption",
+    "/scaffold <repo-path>": "generate the client repo",
+    "/update": "apply changes since the last scaffold to the client repo",
     "/quit": "leave the session",
 }
 ANYTHING_ELSE = "Anything else you type is treated as a question about this engagement's documents."
@@ -81,6 +83,10 @@ class Session:
             else self.io.show("Usage: /ingest <files...>"),
             "/assess": lambda args: self.cmd_assess(),
             "/revisit": lambda args: self.cmd_revisit(args[0] if args else ""),
+            "/scaffold": lambda args: self.cmd_scaffold(Path(args[0]))
+            if args
+            else self.io.show("Usage: /scaffold <repo-path>"),
+            "/update": lambda args: self.cmd_update(),
         }
 
     def _help(self) -> str:
@@ -252,8 +258,84 @@ class Session:
     def run(self) -> None:
         while True:
             line = self.io.read_command()
-            if line is None or not self.dispatch(line):
+            if line is None:
                 return
+            try:
+                if not self.dispatch(line):
+                    return
+            except (KeyboardInterrupt, EOFError):
+                # Every confirmed answer is already saved, so stopping mid-command loses nothing.
+                self.io.show("Cancelled. Answers given so far are saved.")
+
+    # -- /scaffold and /update ---------------------------------------------
+
+    def _post_scaffold_notes(self) -> str:
+        m, cat = self.manifest, self.catalogue
+        known = [(c, cat.get(c.catalogue_id)) for c in m.components if cat.has(c.catalogue_id)]
+        stubs = [c.instance_name for c, e in known if e.generator == "none"]
+        manual = [f"- {c.instance_name}: {step}" for c, e in known for step in e.manual_steps]
+        notes = []
+        if stubs:
+            notes.append("Stubs only (no template yet): " + ", ".join(stubs))
+        if manual:
+            notes.append("Manual steps:\n" + "\n".join(manual))
+        return "\n\n".join(notes)
+
+    def cmd_scaffold(self, repo: Path) -> None:
+        m = self.manifest
+        run_rules(m, self.catalogue, self.today())
+        blockers = scaffold_blockers(m)
+        if blockers:
+            self.io.show("Cannot scaffold yet:\n" + "\n".join(f"- {b}" for b in blockers))
+            return
+        try:
+            overview = self.llm.draft_prose("architecture-overview", m)
+        except Exception as e:
+            overview = ""
+            self.io.show(f"Could not draft the architecture overview: {e}")
+        try:
+            scaffold(m, self.catalogue, repo, self.generators, self.today(), overview=overview)
+        except ScaffoldError as e:
+            self.io.show(str(e))
+            return
+        self._save()
+        self.io.show(f"Scaffold written to {repo} (branches: main, trellis/baseline).\n\n{self._post_scaffold_notes()}")
+
+    def cmd_update(self) -> None:
+        m = self.manifest
+        try:
+            diff = plan_update(m)
+        except ScaffoldError as e:
+            self.io.show(str(e))
+            return
+        if diff.empty:
+            self.io.show("Nothing has changed since the last scaffold.")
+            return
+        lines = ["Changes since the last scaffold:"]
+        lines += [f"- added: {n}" for n in diff.added]
+        lines += [f"- removed: {n}" for n in diff.removed]
+        lines += [f"- changed: {n}" for n in diff.changed]
+        if diff.shared_changed:
+            lines.append("- shared answers changed")
+        self.io.show("\n".join(lines))
+        if self.io.ask_choice("Apply this update?", ["yes", "no"]) == "no":
+            return
+        run_rules(m, self.catalogue, self.today())
+        try:
+            result = apply_update(m, self.catalogue, self.generators, self.today())
+        except ScaffoldError as e:
+            self.io.show(str(e))
+            return
+        self._save()
+        out = [f"Update is on branch `{result.branch}` in {m.scaffold.repo_path}."]
+        if result.conflicts:
+            out.append("Conflicts:\n" + "\n".join(f"- {c}" for c in result.conflicts))
+            out.append("Resolve these, commit, and open a pull request.")
+        else:
+            out.append("Merged cleanly. Review the branch and open a pull request.")
+        if result.removed:
+            out.append("Removed components (their files are proposed for deletion): " + ", ".join(result.removed))
+        self.io.show("\n\n".join(out))
 
     # -- /status ----------------------------------------------------------
 
@@ -393,3 +475,79 @@ class Session:
             c.requirement_ids = [new.id if r == change.replaces else r for r in c.requirement_ids]
             if self.io.ask_choice(f"Re-ask questions for {c.instance_name}?", ["yes", "no"]) == "yes":
                 interview.clear_answers(m, c.instance_name)
+
+
+# -- entry point ------------------------------------------------------------
+
+
+def _operator_name() -> str:
+    import getpass
+    import subprocess
+
+    from trellis import proc
+
+    try:
+        name = proc.run(["git", "config", "user.name"]).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        name = ""
+    return name or getpass.getuser()
+
+
+def _choose_engagement(home: Path, io: IO) -> tuple[str, str]:
+    existing = sorted(f"{p.parent.parent.name}/{p.parent.name}" for p in home.glob("*/*/engagement.yaml"))
+    if existing:
+        pick = io.ask_choice("Which engagement?", existing + ["new"])
+        if pick != "new":
+            client, _, engagement = pick.partition("/")
+            return client, engagement
+    return io.ask_text("Client name (lowercase, hyphens)"), io.ask_text("Engagement name (lowercase, hyphens)")
+
+
+def main(argv: list[str] | None = None, io: IO | None = None, llm: LLM | None = None) -> int:
+    import os
+    import sys
+
+    from trellis.catalogue import CatalogueError, load_catalogue
+    from trellis.generators.agents_cli import AgentsCliGenerator
+    from trellis.generators.template import TemplateGenerator
+    from trellis.io import TerminalIO
+
+    args = sys.argv[1:] if argv is None else argv
+    io = io or TerminalIO()
+    home = Path(os.environ.get("TRELLIS_HOME") or Path.home() / "trellis-engagements")
+
+    if args and args[0].count("/") != 1:
+        io.show("Usage: trellis [<client>/<engagement>]")
+        return 2
+    try:
+        catalogue = load_catalogue()
+    except CatalogueError as e:
+        io.show(f"The catalogue could not be loaded: {e}")
+        return 2
+    if llm is None:
+        from trellis.gemini import GeminiLLM, LLMConfigError
+
+        try:
+            llm = GeminiLLM()
+        except LLMConfigError as e:
+            io.show(f"Trellis is not configured: {e}")
+            return 2
+
+    session = Session(
+        home=home,
+        catalogue=catalogue,
+        llm=llm,
+        generators={"template": TemplateGenerator(), "agents_cli": AgentsCliGenerator()},
+        io=io,
+        operator=_operator_name(),
+    )
+    try:
+        client, engagement = args[0].split("/") if args else _choose_engagement(home, io)
+    except (KeyboardInterrupt, EOFError):
+        return 0
+    session.open(client, engagement)
+    if session.manifest is None:
+        return 2
+    session.cmd_status()
+    session.run()
+    return 0

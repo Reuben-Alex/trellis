@@ -13,6 +13,62 @@ class IO(Protocol):
     def read_command(self) -> str | None: ...
 
 
+class TerminalIO:
+    """Interactive terminal: Rich for output, prompt_toolkit for input when attached to a TTY."""
+
+    def __init__(self, input_fn=None, print_fn=None):
+        self._print = print_fn
+        self._console = None
+        if input_fn is None:
+            import sys
+
+            if sys.stdin.isatty():
+                from prompt_toolkit import PromptSession
+
+                session = PromptSession()
+                input_fn = lambda prompt: session.prompt(prompt)  # noqa: E731
+            else:
+                input_fn = input
+        self._input = input_fn
+
+    def show(self, markdown: str) -> None:
+        if self._print is not None:
+            self._print(markdown)
+            return
+        if self._console is None:
+            from rich.console import Console
+
+            self._console = Console()
+        from rich.markdown import Markdown
+
+        self._console.print(Markdown(markdown))
+
+    def ask_choice(self, prompt: str, options: list[str]) -> str:
+        listing = "\n".join(f"{i}. {o}" for i, o in enumerate(options, 1))
+        while True:
+            self.show(f"**{prompt}**\n\n{listing}")
+            raw = self._input("choice> ").strip()
+            if raw.isdigit() and 1 <= int(raw) <= len(options):
+                return options[int(raw) - 1]
+            if raw in options:
+                return raw
+            self.show(f"Enter a number from 1 to {len(options)}, or one of the options exactly.")
+
+    def ask_text(self, prompt: str, default: str | None = None) -> str:
+        suffix = f" [{default}]" if default else ""
+        raw = self._input(f"{prompt}{suffix}> ").strip()
+        return raw or (default or "")
+
+    def read_command(self) -> str | None:
+        while True:
+            try:
+                return self._input("trellis> ")
+            except KeyboardInterrupt:
+                continue
+            except EOFError:
+                return None
+
+
 class ScriptedIO:
     """Test double: answers come from a list, output is recorded."""
 
