@@ -1,0 +1,6 @@
+id: dummy.gadget
+domain: test
+title: Gadget
+description: A gadget with no template.
+signals: [gadget]
+generator: none

@@ -1,0 +1,6 @@
+# {{ manifest.client }} summary ({{ pack.name }})
+
+{% for w in instances_of("dummy.widget") %}
+- {{ w.instance_name }}
+{% endfor %}
+Owner: {{ shared.get("test.owner", "unset") }}
