@@ -46,3 +46,24 @@ def dummy_catalogue():
     from trellis.catalogue import load_catalogue
 
     return load_catalogue(extra_paths=[FIXTURES / "packs"])
+
+
+def git(repo: Path, *args: str) -> str:
+    from trellis import proc
+
+    return proc.run(["git", *args], cwd=repo).stdout.strip()
+
+
+def branches(repo: Path) -> set[str]:
+    return set(git(repo, "branch", "--format=%(refname:short)").split())
+
+
+def current_branch(repo: Path) -> str:
+    return git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+
+
+def edit_and_commit(repo: Path, rel: str, text: str) -> None:
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_text(text, encoding="utf-8", newline="\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-m", f"edit {rel}")
