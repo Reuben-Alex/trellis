@@ -1,0 +1,4 @@
+CHANGE NOTE 1 — Acme Corp — Internal IT Assistant
+
+1. The assistant must be able to look up and create Jira issues.
+2. SharePoint content must not be copied out of Microsoft 365; search must be federated only.
