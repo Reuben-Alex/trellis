@@ -305,6 +305,19 @@ Each spike produces a short written finding appended to this spec. Any finding t
 - Not executed: no credentials and no gcloud on this machine. It is covered by the manual acceptance run in section 10.
 - CMEK conflict unresolved. The blueprint exposes `kms_key_name` on data connectors only. The CMEK rule in section 5 stays; a catalogue note records that Terraform support for app-level CMEK is unconfirmed until tested in a real project.
 
+### Amendments made while writing the implementation plan (2026-11-10)
+
+- Built-in packs live inside the package at `src/trellis/packs/` so they ship with it; extra packs come from the `TRELLIS_PACKS` environment variable. This replaces the root `packs/` directory in section 5.
+- The manifest gains `shared_answers` (answers to questions marked `shared`) and `scaffold.overview` (the drafted architecture overview, kept across updates).
+- Component entries gain `manual_steps` (rendered into the architecture document) and question `default`. `generator` values are `agents_cli`, `template`, `composed` (rendered inside another template) and `none`.
+- A pack may have a `templates/_repo/` directory rendered once per scaffold with the whole manifest. Shared infrastructure and workflows live there.
+- Shared Terraform is not written by hand: the `ge-agent-platform` blueprint from genai-factory is vendored at a pinned commit into the scaffold, and Trellis renders only its variables file.
+- Tool wiring (MCP servers) is rendered into each agent's `app/trellis_tools.py`, not a top-level `connectors/` directory. Only MCP Toolbox keeps a `connectors/<name>/` directory.
+- The LLM interface gains `compare_requirements` for later documents. Mapping proposals may carry assumptions, which enter the manifest as open blocking assumptions.
+- Rules receive a context (manifest, catalogue, date) rather than the manifest alone. Core adds `core.unmapped-requirement`, `core.stage-unknown` and `core.no-template`.
+- The foundations, data platform, and ML and search packs ship **no feasibility rules** in cycle 1. A rule must cite a verified source, and the research so far covered only the agentic stack. Those packs still drive the interview and appear in the assessment.
+- The Gemini model id has no default; `TRELLIS_MODEL` must be set.
+
 ## 12. Out of scope for cycle 1
 
 - Templates for foundations, data platform, and ML and search (later cycles, one spec each).
