@@ -1,0 +1,24 @@
+id: foundations.logging-monitoring
+domain: foundations
+title: Centralised logging and monitoring
+description: Aggregated log sinks, retention, metrics scopes, dashboards and alerting.
+signals:
+- centralised logging
+- audit logs
+- monitoring
+- alerting
+- log retention
+generator: none
+questions:
+- id: retention
+  text: How long must logs be retained?
+  type: text
+- id: siem_export
+  text: Must logs be exported to an external SIEM?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: on_call
+  text: Who receives alerts?
+  type: text

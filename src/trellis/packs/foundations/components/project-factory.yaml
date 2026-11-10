@@ -1,0 +1,20 @@
+id: foundations.project-factory
+domain: foundations
+title: Project factory
+description: Repeatable creation of projects with billing, APIs, service accounts and budgets applied consistently.
+signals:
+- project factory
+- project creation
+- project vending
+- billing and budgets
+generator: none
+questions:
+- id: project_count
+  text: Roughly how many projects are expected in the first year?
+  type: text
+- id: billing_ready
+  text: Is a billing account available and linked to the organization?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

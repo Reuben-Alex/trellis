@@ -1,0 +1,25 @@
+id: foundations.hybrid-connectivity
+domain: foundations
+title: Hybrid connectivity
+description: Private connectivity between the client's existing network and Google Cloud.
+signals:
+- hybrid connectivity
+- VPN
+- Interconnect
+- on-premises connectivity
+- connect to data centre
+generator: none
+questions:
+- id: link_type
+  text: Which kind of link is required?
+  type: choice
+  options:
+  - vpn
+  - interconnect
+  - none
+- id: on_prem_locations
+  text: Which sites or clouds must be connected?
+  type: text
+- id: bandwidth
+  text: What bandwidth and availability are required?
+  type: text

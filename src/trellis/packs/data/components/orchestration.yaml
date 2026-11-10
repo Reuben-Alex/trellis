@@ -1,0 +1,21 @@
+id: data.orchestration
+domain: data
+title: Pipeline orchestration
+description: Scheduling and dependency management across data pipelines.
+signals:
+- orchestration
+- Airflow
+- Cloud Composer
+- pipeline scheduling
+- workflow dependencies
+generator: none
+questions:
+- id: pipeline_count
+  text: Roughly how many pipelines need orchestrating?
+  type: text
+- id: existing_airflow
+  text: Does the client already run Airflow?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

@@ -1,0 +1,17 @@
+id: ml.batch-prediction
+domain: ml_search
+title: Batch prediction
+description: Scheduled scoring of large datasets with results written back to storage or the warehouse.
+signals:
+- batch prediction
+- batch scoring
+- offline inference
+- bulk scoring
+generator: none
+questions:
+- id: volume
+  text: How many records per run?
+  type: text
+- id: schedule
+  text: How often does scoring run?
+  type: text

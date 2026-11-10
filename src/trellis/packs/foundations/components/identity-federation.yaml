@@ -1,0 +1,29 @@
+id: foundations.identity-federation
+domain: foundations
+title: Identity and access federation
+description: Workforce sign-in from the client's identity provider, group-based access and workload identity for pipelines.
+signals:
+- single sign-on
+- identity federation
+- Entra ID
+- Active Directory
+- group-based access
+generator: none
+questions:
+- id: idp
+  text: Which identity provider does the client's workforce sign in with?
+  type: choice
+  options:
+  - google
+  - entra
+  - other
+  shared: identity.idp
+- id: group_sync
+  text: Are the client's groups already synchronised to Google Cloud?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: admin_model
+  text: Who administers access day to day?
+  type: text

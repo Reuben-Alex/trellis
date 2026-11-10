@@ -1,0 +1,32 @@
+id: foundations.org-policies-security-baseline
+domain: foundations
+title: Organization policies and security baseline
+description: Organization policy constraints, Security Command Center and baseline guardrails.
+signals:
+- security baseline
+- organization policies
+- guardrails
+- Security Command Center
+- compliance controls
+generator: none
+questions:
+- id: frameworks
+  text: Which compliance frameworks apply (for example ISO 27001, PCI DSS)?
+  type: text
+  default: none
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency

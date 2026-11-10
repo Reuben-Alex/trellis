@@ -1,0 +1,20 @@
+id: foundations.cicd-baseline
+domain: foundations
+title: Infrastructure CI/CD baseline
+description: Pipelines that plan and apply infrastructure changes with reviews and keyless authentication.
+signals:
+- infrastructure as code
+- Terraform pipeline
+- CI/CD
+- GitOps
+generator: none
+questions:
+- id: existing_iac
+  text: Does the client already manage infrastructure as code?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: approval_process
+  text: Who must approve production changes?
+  type: text

@@ -1,0 +1,21 @@
+id: data.stream-processing
+domain: data
+title: Stream processing
+description: Event ingestion and streaming transformation with Pub/Sub and Dataflow.
+signals:
+- streaming
+- real-time events
+- Pub/Sub
+- Dataflow
+- event-driven pipeline
+generator: none
+questions:
+- id: event_sources
+  text: What produces the events?
+  type: text
+- id: throughput
+  text: What peak throughput is expected?
+  type: text
+- id: latency
+  text: How fresh must results be?
+  type: text

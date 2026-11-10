@@ -1,0 +1,26 @@
+id: ml.rag-corpus
+domain: ml_search
+title: RAG corpus
+description: A managed retrieval corpus that grounds model answers in the client's documents, without an agent.
+signals:
+- retrieval augmented generation
+- RAG
+- ground answers in documents
+- document question answering
+generator: none
+questions:
+- id: sources
+  text: Which document sources feed the corpus?
+  type: text
+- id: document_count
+  text: Roughly how many documents, and how often do they change?
+  type: text
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency

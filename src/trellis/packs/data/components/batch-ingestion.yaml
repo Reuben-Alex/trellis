@@ -1,0 +1,21 @@
+id: data.batch-ingestion
+domain: data
+title: Batch ingestion
+description: Scheduled loads from files, SaaS applications and other warehouses into BigQuery.
+signals:
+- batch ingestion
+- scheduled loads
+- file transfer
+- nightly load
+- data migration
+generator: none
+questions:
+- id: sources
+  text: Which sources are loaded in batch?
+  type: text
+- id: frequency
+  text: How often must each load run?
+  type: text
+- id: formats
+  text: Which file or export formats are involved?
+  type: text

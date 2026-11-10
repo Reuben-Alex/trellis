@@ -1,0 +1,21 @@
+id: ml.custom-training-pipeline
+domain: ml_search
+title: Custom model training pipeline
+description: A repeatable pipeline that prepares data, trains, evaluates and registers a custom model.
+signals:
+- model training
+- ML pipeline
+- MLOps
+- custom model
+- retraining
+generator: none
+questions:
+- id: use_case
+  text: What does the model predict or generate?
+  type: text
+- id: training_data
+  text: Where is the training data, and is it labelled?
+  type: text
+- id: retrain_frequency
+  text: How often must the model be retrained?
+  type: text

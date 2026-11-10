@@ -1,0 +1,30 @@
+id: data.bigquery-warehouse
+domain: data
+title: BigQuery data warehouse
+description: A BigQuery warehouse with datasets layered for raw, curated and serving data.
+signals:
+- data warehouse
+- BigQuery
+- analytics platform
+- data lakehouse
+- single source of truth
+generator: none
+questions:
+- id: location
+  text: Which BigQuery location will hold the data?
+  type: text
+- id: source_systems
+  text: Which source systems feed the warehouse?
+  type: text
+- id: data_volume
+  text: Roughly how much data, and how fast does it grow?
+  type: text
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency

@@ -1,0 +1,21 @@
+id: data.sql-transformation
+domain: data
+title: SQL transformation
+description: Version-controlled SQL transformations and data quality tests in the warehouse.
+signals:
+- data transformation
+- Dataform
+- dbt
+- data modelling
+- ELT
+generator: none
+questions:
+- id: existing_models
+  text: Are there existing transformations to migrate?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: modelling_approach
+  text: Which modelling approach does the client expect (for example star schema, data vault)?
+  type: text

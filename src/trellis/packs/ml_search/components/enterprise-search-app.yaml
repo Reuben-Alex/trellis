@@ -1,0 +1,24 @@
+id: ml.enterprise-search-app
+domain: ml_search
+title: Enterprise search application
+description: A search application over the client's content with ranking and access control, without an agent.
+signals:
+- enterprise search
+- site search
+- document search
+- search application
+- knowledge search
+generator: none
+questions:
+- id: sources
+  text: Which content sources must be searchable?
+  type: text
+- id: acl_required
+  text: Must results respect each user's permissions in the source system?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: user_count
+  text: How many users will search?
+  type: text

@@ -1,0 +1,18 @@
+id: data.bi-semantic-layer
+domain: data
+title: BI and semantic layer
+description: Governed metrics and dashboards on top of the warehouse.
+signals:
+- dashboards
+- Looker
+- business intelligence
+- semantic layer
+- self-service reporting
+generator: none
+questions:
+- id: bi_tool
+  text: Which BI tool does the client use or want?
+  type: text
+- id: user_count
+  text: How many report consumers and authors are expected?
+  type: text

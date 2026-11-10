@@ -1,0 +1,17 @@
+id: ml.vector-search
+domain: ml_search
+title: Vector search index
+description: A vector index for similarity search over embeddings.
+signals:
+- vector search
+- embeddings
+- similarity search
+- semantic search index
+generator: none
+questions:
+- id: vector_count
+  text: Roughly how many vectors will be indexed?
+  type: text
+- id: update_frequency
+  text: How often do vectors change?
+  type: text

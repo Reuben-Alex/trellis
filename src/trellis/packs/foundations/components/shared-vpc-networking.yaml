@@ -1,0 +1,24 @@
+id: foundations.shared-vpc-networking
+domain: foundations
+title: Shared VPC networking
+description: Host and service projects on a Shared VPC with subnets, firewall policy and private access to Google APIs.
+signals:
+- Shared VPC
+- network design
+- subnets
+- firewall rules
+- private Google access
+generator: none
+questions:
+- id: regions
+  text: Which regions must the network cover?
+  type: text
+- id: internet_egress
+  text: Do workloads need outbound internet access?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: ip_ranges
+  text: Which IP ranges has the client allocated for Google Cloud?
+  type: text

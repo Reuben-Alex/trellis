@@ -1,0 +1,27 @@
+id: data.governance-catalogue
+domain: data
+title: Data governance and catalogue
+description: Cataloguing, lineage, classification and access policy for data assets.
+signals:
+- data governance
+- data catalogue
+- lineage
+- data classification
+- Dataplex
+- PII controls
+generator: none
+questions:
+- id: sensitive_data
+  text: Does the platform hold personal or otherwise regulated data?
+  type: choice
+  options: &id001
+  - 'yes'
+  - 'no'
+- id: stewardship
+  text: Who owns data definitions and access decisions?
+  type: text
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options: *id001
+  shared: security.cmek

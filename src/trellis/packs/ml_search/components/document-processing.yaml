@@ -1,0 +1,24 @@
+id: ml.document-processing
+domain: ml_search
+title: Document processing
+description: Extraction of structured data from documents with Document AI.
+signals:
+- document processing
+- Document AI
+- OCR
+- invoice extraction
+- form parsing
+generator: none
+questions:
+- id: document_types
+  text: Which document types are processed?
+  type: text
+- id: monthly_volume
+  text: How many pages per month?
+  type: text
+- id: human_review
+  text: Is human review of low-confidence results required?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

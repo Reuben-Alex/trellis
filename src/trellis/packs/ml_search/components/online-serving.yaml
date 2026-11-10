@@ -1,0 +1,23 @@
+id: ml.online-serving
+domain: ml_search
+title: Online model serving
+description: A managed endpoint that serves predictions with autoscaling and monitoring.
+signals:
+- model serving
+- prediction endpoint
+- real-time inference
+- model deployment
+generator: none
+questions:
+- id: latency
+  text: What response time is required?
+  type: text
+- id: peak_qps
+  text: What peak request rate is expected?
+  type: text
+- id: gpu
+  text: Does serving need GPUs?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

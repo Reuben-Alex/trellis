@@ -1,0 +1,21 @@
+id: ml.model-evaluation
+domain: ml_search
+title: Model evaluation and monitoring
+description: Evaluation datasets, quality metrics and drift monitoring for models and generative applications.
+signals:
+- model evaluation
+- model monitoring
+- drift detection
+- quality metrics
+- gen AI evaluation
+generator: none
+questions:
+- id: metrics
+  text: Which quality measures matter to the client?
+  type: text
+- id: golden_dataset
+  text: Does a labelled evaluation dataset exist?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

@@ -1,0 +1,24 @@
+id: foundations.org-hierarchy
+domain: foundations
+title: Organization and folder hierarchy
+description: 'The resource hierarchy: organization, folders and the policies inherited through them.'
+signals:
+- landing zone
+- organization setup
+- folder structure
+- resource hierarchy
+generator: none
+questions:
+- id: existing_org
+  text: Does the client already have a Google Cloud organization?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: environments
+  text: Which environments are needed (for example dev, test, prod)?
+  type: text
+  default: dev, prod
+- id: business_units
+  text: How many business units or teams need their own folder?
+  type: text

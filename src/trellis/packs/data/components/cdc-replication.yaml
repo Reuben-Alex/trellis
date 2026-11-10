@@ -1,0 +1,24 @@
+id: data.cdc-replication
+domain: data
+title: Change data capture replication
+description: Continuous replication of operational database changes into BigQuery.
+signals:
+- change data capture
+- CDC
+- database replication
+- Datastream
+- near real-time replication
+generator: none
+questions:
+- id: source_database
+  text: Which database engine and version is the source?
+  type: text
+- id: table_count
+  text: Roughly how many tables are replicated?
+  type: text
+- id: private_connectivity
+  text: Is private connectivity to the source database available?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'

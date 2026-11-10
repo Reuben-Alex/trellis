@@ -1,0 +1,25 @@
+id: foundations.vpc-service-controls
+domain: foundations
+title: VPC Service Controls perimeters
+description: Service perimeters that restrict data movement between projects and to the internet.
+signals:
+- VPC Service Controls
+- service perimeter
+- data exfiltration protection
+- VPC-SC
+generator: none
+questions:
+- id: vpc_sc
+  text: Does the client require VPC Service Controls?
+  type: choice
+  options: &id001
+  - 'yes'
+  - 'no'
+  shared: security.vpc_sc
+- id: protected_services
+  text: Which services or projects hold the data to protect?
+  type: text
+- id: dry_run_phase
+  text: Has the client agreed to a dry-run phase before enforcement?
+  type: choice
+  options: *id001
