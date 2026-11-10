@@ -16,6 +16,7 @@ AGENTS_CLI = ["uvx", f"google-agents-cli@{AGENTS_CLI_VERSION}"]
 # Keyed by the last segment of the catalogue id.
 DEPLOYMENT_TARGETS = {"adk-agent-runtime": "agent_runtime", "adk-agent-cloud-run": "cloud_run"}
 DEFAULT_REGION = "us-central1"
+MCP_ROUTES = ("gcp-mcp", "vendor-mcp", "self-hosted-mcp")
 
 
 class AgentsCliGenerator:
@@ -57,6 +58,24 @@ class AgentsCliGenerator:
         if model is None:
             raise GenerationError(f'could not find the MODEL = "..." line in {agent_py}')
 
+        # Components that name this agent and reach a system through an integration route.
+        tools = [
+            c
+            for c in manifest.components
+            if c.answers.get("agent") == instance.instance_name
+            and catalogue.has(c.catalogue_id)
+            and catalogue.get(c.catalogue_id).route != "none"
+        ]
+        mcp_tools = [t for t in tools if catalogue.get(t.catalogue_id).route in MCP_ROUTES]
+        if mcp_tools:
+            # agents-cli does not install ADK's MCP support by default.
+            pyproject = agent_dir / "pyproject.toml"
+            text = pyproject.read_text(encoding="utf-8") if pyproject.is_file() else ""
+            if '"google-adk[' not in text:
+                raise GenerationError(f"could not find the google-adk dependency in {pyproject} to add MCP support")
+            if '"google-adk[mcp,' not in text:
+                pyproject.write_text(text.replace('"google-adk[', '"google-adk[mcp,', 1), encoding="utf-8", newline="\n")
+
         if entry.template:
             context = {
                 **default_context(manifest, catalogue),
@@ -65,6 +84,7 @@ class AgentsCliGenerator:
                 "entry": entry,
                 "agent_model": model.group(1),
                 "agent_name": instance.instance_name.replace("-", "_"),
-                "tools": [c for c in manifest.components if c.answers.get("agent") == instance.instance_name],
+                "tools": tools,
+                "mcp_tools": mcp_tools,
             }
             render_tree(catalogue.pack(entry.pack).path / "templates" / entry.template, out_dir, context)

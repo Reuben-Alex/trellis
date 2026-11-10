@@ -1,0 +1,12 @@
+# {{ component.instance_name }}: MCP Toolbox for Databases
+
+Exposes the client's {{ answers.get("database", "database") }} database to the agent{{ " `" ~ answers.get("agent") ~ "`" if answers.get("agent") else "" }} as MCP tools.
+
+## Before it works
+
+1. Fill in the `REPLACE_ME` values in `tools.yaml` and define the tools the agent may call.
+2. Deploy the toolbox to Cloud Run with a dedicated service account that has only the database access it needs.
+   Take the container image reference from the MCP Toolbox releases page: <https://github.com/googleapis/mcp-toolbox/releases>.
+3. Put the Cloud Run URL (ending in `/mcp`) in the agent's tool wiring: `agents/{{ answers.get("agent") or "<agent>" }}/app/trellis_tools.py`.
+   Better: answer the `mcp_url` question in Trellis (`/revisit {{ component.instance_name }}.mcp_url`) and run `/update`.
+4. Allow only the agent's identity to invoke the Cloud Run service.

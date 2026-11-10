@@ -38,11 +38,14 @@ def render_tree(template_dir: Path, out_dir: Path, context: dict) -> None:
             dest = root.joinpath(*parts).resolve()
             if not dest.is_relative_to(root) or dest == root:
                 raise GenerationError(f"template path {src.relative_to(template_dir)} renders outside the output directory")
-            dest.parent.mkdir(parents=True, exist_ok=True)
             if src.name.endswith(".j2"):
                 text = _env.from_string(src.read_text(encoding="utf-8")).render(context)
+                if not text.strip():
+                    continue  # a template that renders to nothing produces no file
+                dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(text, encoding="utf-8", newline="\n")
             else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dest)
         except TemplateError as e:
             raise GenerationError(f"{src.relative_to(template_dir)}: {e}") from e

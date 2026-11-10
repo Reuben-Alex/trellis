@@ -1,0 +1,15 @@
+# MCP Toolbox for Databases configuration for "{{ component.instance_name }}".
+# Reference: https://github.com/googleapis/mcp-toolbox
+sources:
+  {{ component.instance_name }}:
+    kind: {{ answers.get("database") if answers.get("database") not in (none, "other") else "REPLACE_ME" }}
+    project: REPLACE_ME   # trellis: manual
+    region: REPLACE_ME    # trellis: manual
+    instance: REPLACE_ME  # trellis: manual
+    database: REPLACE_ME  # trellis: manual
+
+# Define one tool per query the agent is allowed to run. Keep statements parameterised.
+tools: {}
+
+toolsets:
+  default: []

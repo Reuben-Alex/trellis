@@ -89,3 +89,13 @@ def test_failure_leaves_out_dir_untouched(tmp_path):
 def test_unknown_component_fails_generation(tmp_path):
     with pytest.raises(GenerationError, match="x1"):
         generate_all(manifest_with(ci("x1", "gone.thing")), dummy_catalogue(), tmp_path / "repo", {})
+
+
+def test_template_rendering_to_nothing_writes_no_file(tmp_path):
+    src = tmp_path / "tpl"
+    src.mkdir()
+    (src / "maybe.txt.j2").write_text("{% if flag %}content{% endif %}\n", encoding="utf-8")
+    render_tree(src, tmp_path / "off", {"flag": False})
+    assert not (tmp_path / "off" / "maybe.txt").exists()
+    render_tree(src, tmp_path / "on", {"flag": True})
+    assert (tmp_path / "on" / "maybe.txt").read_text(encoding="utf-8").strip() == "content"

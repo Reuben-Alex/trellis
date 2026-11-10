@@ -1,0 +1,40 @@
+{% set agents = instances_of("agentic.adk-agent-runtime") + instances_of("agentic.adk-agent-cloud-run") %}
+# {{ manifest.client }} / {{ manifest.engagement }}
+
+Scaffolded by Trellis from the engagement's Statement of Work. Start with `docs/`:
+
+- `docs/architecture.md`: components, decisions, and the manual steps still to do
+- `docs/assumptions.md`: what was assumed and who confirmed it
+- `docs/traceability.md`: every SOW requirement and what addresses it
+- `docs/stubs/`: components that were identified but have no template yet
+
+## Layout
+
+| Path | Contents |
+|---|---|
+{% for a in agents %}
+| `agents/{{ a.instance_name }}/` | ADK agent ({{ "Agent Runtime" if a.catalogue_id.endswith("runtime") else "Cloud Run" }}), created with agents-cli; its own Terraform is in `deployment/terraform/` |
+{% endfor %}
+{% for t in instances_of("agentic.tool.mcp-toolbox") %}
+| `connectors/{{ t.instance_name }}/` | MCP Toolbox configuration for a client database |
+{% endfor %}
+| `infra/` | Gemini Enterprise app, connectors, registry and gateway (see `infra/README.md`) |
+| `scripts/register_agents.sh` | Registers deployed agents in Gemini Enterprise |
+| `.github/workflows/` | Pull request checks and on-demand agent deployment |
+
+## Getting started
+
+1. Search the repo for `trellis: manual` and `REPLACE_ME`; each marks a value only you can supply.
+2. Follow `infra/README.md` to create the infrastructure.
+{% if agents %}
+3. For each agent: `cd agents/<name>`, `uv sync`, then `uvx google-agents-cli@1.13.0 playground` to try it locally.
+4. Deploy with the `deploy` workflow or `uvx google-agents-cli@1.13.0 deploy`, then run `scripts/register_agents.sh`.
+{% endif %}
+
+On Windows, run `git config --global core.longpaths true` once before using Terraform here.
+
+## How this repo is updated
+
+The branch `trellis/baseline` holds exactly what Trellis generated. When the engagement changes,
+Trellis regenerates onto that branch and opens a `trellis/update-<date>` branch that merges it into
+your work. Do not commit to `trellis/baseline`.

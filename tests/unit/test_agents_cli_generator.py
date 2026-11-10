@@ -19,7 +19,7 @@ def cat(tmp_path):
         [
             comp("t.adk-agent-runtime", generator="agents_cli", template="overlay"),
             comp("t.adk-agent-cloud-run", generator="agents_cli"),
-            comp("t.tool", generator="composed"),
+            comp("t.tool", generator="composed", route="gcp-mcp"),
             comp("t.other", generator="agents_cli"),
         ],
         templates=["overlay"],
@@ -43,6 +43,7 @@ def calls(monkeypatch):
         if fake.agent_py is not None:
             (out / name / "app").mkdir(parents=True)
             (out / name / "app" / "agent.py").write_text(fake.agent_py, encoding="utf-8")
+            (out / name / "pyproject.toml").write_text('dependencies = ["google-adk[gcp]>=2.12.0,<3.0.0"]\n', encoding="utf-8")
         return subprocess.CompletedProcess(args, 0, "", "")
 
     fake.agent_py = 'import x\n\nMODEL = "m-1"\n'
@@ -85,6 +86,8 @@ def test_overlay_gets_model_name_and_tools(cat, calls, tmp_path):
     )
     gen(cat, m, "help-desk", tmp_path / "out")
     assert (tmp_path / "out/agents/help-desk/app/info.txt").read_text(encoding="utf-8") == "m-1|help_desk|bq,"
+    pyproject = (tmp_path / "out/agents/help-desk/pyproject.toml").read_text(encoding="utf-8")
+    assert pyproject == 'dependencies = ["google-adk[mcp,gcp]>=2.12.0,<3.0.0"]\n'
 
 
 def test_nested_github_dir_removed(cat, calls, tmp_path, monkeypatch):

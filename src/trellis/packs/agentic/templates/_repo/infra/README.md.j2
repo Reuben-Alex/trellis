@@ -1,0 +1,36 @@
+# Infrastructure
+
+`ge-agent-platform/` is an unmodified copy of Google's genai-factory blueprint (see `ge-agent-platform/VENDORED.md`).
+Trellis writes only `ge-agent-platform/1-apps/trellis.auto.tfvars`.
+
+## First-time order
+
+1. `ge-agent-platform/0-prereqs`: copy `terraform.tfvars.sample` to `terraform.tfvars`, fill it in, then `terraform init` and `terraform apply`.
+   This creates the project and network and writes the provider and variable files that `1-apps` needs.
+2. Search `ge-agent-platform/1-apps/trellis.auto.tfvars` for `trellis: manual` and supply those values.
+   Do not put secrets in the file; reference Secret Manager versions.
+3. Import each app's default assistant (Gemini Enterprise creates it; Terraform adopts it), then apply:
+
+```shell
+cd ge-agent-platform/1-apps
+terraform init
+{% for app in instances_of("agentic.ge-app") %}
+terraform import 'google_discovery_engine_assistant.default["{{ app.instance_name }}"]' \
+  "projects/PROJECT_ID/locations/{{ shared.get("ge.location", "LOCATION") }}/collections/default_collection/engines/{{ app.instance_name }}/assistants/default_assistant"
+{% endfor %}
+terraform apply
+```
+
+For a brand-new app the import can only succeed after the app exists: apply once targeting the app
+(`terraform apply -target='google_discovery_engine_search_engine.default'`), import, then apply fully.
+
+## Windows
+
+Terraform downloads Cloud Foundation Fabric modules through git, and their paths exceed the default
+Windows limit. Run this once: `git config --global core.longpaths true`
+
+## Not covered by Terraform
+
+- Registering agents in Gemini Enterprise: `scripts/register_agents.sh`.
+- Choosing the identity provider for the app (console: Settings > Authentication).
+- Each agent's own infrastructure lives in `agents/<name>/deployment/terraform/`.
