@@ -223,7 +223,7 @@ class Generator(Protocol):
     def generate(self, component: ComponentInstance, manifest: Manifest, out_dir: Path) -> None: ...
 ```
 
-- `agents_cli`: runs a pinned `agents-cli` as a subprocess with `AGENTS_CLI_TELEMETRY=0`, using the pack's template. Output lands in `agents/<instance_name>/`.
+- `agents_cli`: runs a pinned `agents-cli` as a subprocess with `AGENTS_CLI_TELEMETRY=0`, `-y -s --cicd-runner skip`, using the pack's template. Output lands in `agents/<instance_name>/`, including that agent's own `deployment/terraform/`.
 - `template`: renders a pack template directory with Jinja2, with the component's answers and the manifest as context.
 
 Generated repo layout:
@@ -231,10 +231,10 @@ Generated repo layout:
 ```
 agents/<name>/                 # one per agent component
 connectors/<name>/             # tool wiring or connector config
-infra/                         # Terraform, built on genai-factory and Fabric modules
+infra/                         # shared Terraform (Gemini Enterprise app, connectors), on Fabric modules
   environments/dev/
-scripts/register_agent.*       # post-apply Gemini Enterprise registration
-.github/workflows/
+scripts/register_agent.*       # post-apply registration, wraps `agents-cli publish gemini`
+.github/workflows/             # emitted by Trellis; runs checks and deploys per agent directory
 docs/architecture.md
 docs/assumptions.md
 docs/traceability.md
@@ -284,6 +284,26 @@ Each spike produces a short written finding appended to this spec. Any finding t
 1. `agents-cli` on Windows: install, non-interactive `create`, template from a local path versus a Git URL, licence file present, output layout.
 2. `genai-factory` Gemini Enterprise blueprint: minimal configuration passes `terraform validate`; which modules to pin.
 3. Gemini Enterprise agent registration: confirm the REST call shape and whether `agents-cli publish gemini` can be scripted; resolve the conflicting reports on Terraform CMEK support.
+
+### Spike findings (2026-11-10, Windows 11, no Google Cloud credentials)
+
+**Spike 1 — agents-cli: pass.**
+- `uvx google-agents-cli` 1.13.0 installs and runs on Windows. Packaged licence is Apache-2.0.
+- `create <name> -y -s -d agent_runtime --cicd-runner github_actions --region <r> -o <dir>` exits 0 with no credentials and no prompts. It spends a few seconds retrying the Compute Engine metadata server first.
+- The template argument accepts `local@/path/to/template` and Git URLs (from `create --help`). A custom local template was not exercised; the first implementation task for the `agents_cli` generator must do so.
+- Output per agent: `app/`, `tests/`, `deployment/terraform/{cicd,shared,single-project}`, `.github/workflows/{pr_checks,staging,deploy-to-prod}.yaml`, `agents-cli-manifest.yaml`, `deployment_metadata.json`.
+- **Consequence for section 8:** agents-cli assumes one agent per repo. Each agent's Terraform stays under `agents/<name>/deployment/terraform/`. GitHub only reads workflows from the repo root, so the `agents_cli` generator generates with `--cicd-runner skip` and Trellis's own `template` generator emits root `.github/workflows/` files that run per agent directory.
+
+**Spike 2 — genai-factory: pass with one Windows condition.**
+- `ge-agent-platform` at commit `4c94dbf` (Fabric v60.0.0): both `0-prereqs` and `1-apps` pass `terraform validate` on Terraform 1.17.1.
+- `terraform init` fails on Windows with "Filename too long" when fetching Fabric modules unless git long paths are enabled. Trellis sets `core.longpaths=true` through `GIT_CONFIG_*` environment variables for its own subprocesses, and the generated README tells the team to enable it.
+- The blueprint covers the Gemini Enterprise app, data stores and connectors (including SharePoint, Outlook and custom MCP), Agent Registry and Agent Gateway. Templates reference Fabric modules pinned to `v60.0.0` and follow this blueprint's variable shapes.
+- Gemini Enterprise creates `default_assistant` itself; it must be imported with `terraform import` before the first apply. The scaffold emits this as a documented bootstrap step.
+
+**Spike 3 — registration: partly closed.**
+- `agents-cli publish gemini` is fully flag-driven (`--agent-runtime-id`, `--gemini-app-id`, `--registration-type adk|a2a`, `--authorization-id`, `--agent-card-url`). `scripts/register_agent` wraps this command instead of hand-written REST calls.
+- Not executed: no credentials and no gcloud on this machine. It is covered by the manual acceptance run in section 10.
+- CMEK conflict unresolved. The blueprint exposes `kms_key_name` on data connectors only. The CMEK rule in section 5 stays; a catalogue note records that Terraform support for app-level CMEK is unconfirmed until tested in a real project.
 
 ## 12. Out of scope for cycle 1
 
