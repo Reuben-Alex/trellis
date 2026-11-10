@@ -1,0 +1,45 @@
+# Assessment: {{ m.client }} / {{ m.engagement }}
+
+## Summary
+
+{{ summary }}
+
+## Risks
+
+{% if m.risks %}
+| Severity | Rule | Finding | Evidence | Source | Acknowledged |
+|---|---|---|---|---|---|
+{% for r in m.risks %}
+| {{ r.severity }} | {{ r.rule_id }} | {{ r.message | cell }} | {{ r.evidence | cell }} | {{ r.source_url or "" }} | {{ "yes" if r.acknowledged else "no" }} |
+{% endfor %}
+{% else %}
+No risks found.
+{% endif %}
+
+## Proposed components
+
+{% if components %}
+| Instance | Component | Route | Stage | Requirements |
+|---|---|---|---|---|
+{% for c in components %}
+| {{ c.name }} | {{ c.title | cell }} | {{ c.route }} | {{ c.stage }} | {{ c.requirements }} |
+{% endfor %}
+{% else %}
+None yet.
+{% endif %}
+
+## Unmapped requirements
+
+{% for r in unmapped %}
+- {{ r.id }}: {{ r.text | cell }}
+{% else %}
+None.
+{% endfor %}
+
+## Open assumptions
+
+{% for a in open_assumptions %}
+- {{ a.id }}{{ " (blocking)" if a.blocking else "" }}: {{ a.statement | cell }}
+{% else %}
+None.
+{% endfor %}

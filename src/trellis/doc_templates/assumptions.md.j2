@@ -1,0 +1,11 @@
+# Assumptions: {{ m.client }} / {{ m.engagement }}
+
+{% if m.assumptions %}
+| Id | Statement | Status | Blocking | Confirmed by | Confirmed on | Related |
+|---|---|---|---|---|---|---|
+{% for a in m.assumptions %}
+| {{ a.id }} | {{ a.statement | cell }} | {{ a.status }} | {{ "yes" if a.blocking else "no" }} | {{ a.confirmed_by or "" }} | {{ a.confirmed_on or "" }} | {{ a.related_ids | join(", ") }} |
+{% endfor %}
+{% else %}
+None recorded.
+{% endif %}

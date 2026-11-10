@@ -1,0 +1,7 @@
+# Traceability: {{ m.client }} / {{ m.engagement }}
+
+| Requirement | Text | Source | Components | Status |
+|---|---|---|---|---|
+{% for r in rows %}
+| {{ r.id }} | {{ r.text | cell }} | {{ r.source | cell }} | {{ r.components }} | {{ r.status }} |
+{% endfor %}

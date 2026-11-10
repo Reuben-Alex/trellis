@@ -1,0 +1,38 @@
+# Architecture: {{ m.client }} / {{ m.engagement }}
+
+## Overview
+
+{{ overview }}
+
+## Components
+
+{% for c in components %}
+### {{ c.name }}
+
+{{ c.title }}. {{ c.description }}
+
+- route: {{ c.route }}
+{% for key, value in c.answers.items() %}
+- {{ key }}: {{ value | cell }}
+{% endfor %}
+
+{% endfor %}
+## Decisions
+
+{% if m.decisions %}
+| Id | Topic | Choice | Rationale | Decided |
+|---|---|---|---|---|
+{% for d in m.decisions %}
+| {{ d.id }} | {{ d.topic | cell }} | {{ d.choice | cell }} | {{ d.rationale | cell }} | {{ d.decided_on }} |
+{% endfor %}
+{% else %}
+None recorded.
+{% endif %}
+{% if manual %}
+
+## Manual steps
+
+{% for name, step in manual %}
+- {{ name }}: {{ step }}
+{% endfor %}
+{% endif %}
