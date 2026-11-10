@@ -75,7 +75,7 @@ def _generate_into(
 
     _write(tmp / "docs" / "architecture.md", docs.render_architecture(manifest, catalogue, overview))
     _write(tmp / "docs" / "assumptions.md", docs.render_assumptions(manifest))
-    _write(tmp / "docs" / "traceability.md", docs.render_traceability(manifest))
+    _write(tmp / "docs" / "traceability.md", docs.render_traceability(manifest, catalogue))
     _write(
         tmp / ".trellis" / "scaffold.yaml",
         yaml.safe_dump(

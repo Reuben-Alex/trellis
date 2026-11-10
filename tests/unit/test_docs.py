@@ -40,6 +40,20 @@ def test_traceability_statuses():
     assert "not addressed" in row(out, "R-004")
 
 
+def test_traceability_marks_requirements_covered_only_by_stubs(tmp_path):
+    cat = catalogue(tmp_path)  # p.plain and p.search both have generator "none"
+    write_pack(tmp_path / "more", "q", [comp("q.real", generator="composed")])
+    cat = load_catalogue(extra_paths=[tmp_path, tmp_path / "more"])
+    m = manifest_with()
+    r1 = add_requirement(m, "Stub only", SRC)
+    r2 = add_requirement(m, "Stub and real", SRC)
+    m.components += [ci("stub", "p.plain", reqs=[r1.id, r2.id]), ci("real", "q.real", reqs=[r2.id])]
+    out = render_traceability(m, cat)
+    assert "identified, not scaffolded" in row(out, "R-001")
+    assert "| addressed |" in row(out, "R-002")
+    assert "| addressed |" in row(render_traceability(m), "R-001")
+
+
 def test_table_cells_escape_pipes_and_newlines():
     m = manifest_with()
     add_requirement(m, "Either a | b\nor c", SRC)

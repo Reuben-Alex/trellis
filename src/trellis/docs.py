@@ -61,13 +61,24 @@ def render_assumptions(m: Manifest) -> str:
     return _env.get_template("assumptions.md.j2").render(m=m)
 
 
-def render_traceability(m: Manifest) -> str:
+def render_traceability(m: Manifest, cat: Catalogue | None = None) -> str:
+    """With a catalogue, a requirement covered only by components that have no template says so."""
+
+    def stub_only(c) -> bool:
+        return cat is not None and cat.has(c.catalogue_id) and cat.get(c.catalogue_id).generator == "none"
+
     filenames = {d.id: d.filename for d in m.documents}
     rows = []
     for r in m.requirements:
-        instances = [c.instance_name for c in m.components if r.id in c.requirement_ids]
+        covering = [c for c in m.components if r.id in c.requirement_ids]
+        instances = [c.instance_name for c in covering]
         if r.status == "active":
-            status = "addressed" if instances else "not addressed"
+            if not covering:
+                status = "not addressed"
+            elif all(stub_only(c) for c in covering):
+                status = "identified, not scaffolded"
+            else:
+                status = "addressed"
         elif r.superseded_by:
             status = f"{r.status} → {r.superseded_by}"
         else:
