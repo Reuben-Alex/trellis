@@ -1,0 +1,13 @@
+config {
+  type: "assertion",
+  description: "Example data quality test: fails when stg_example is empty.",
+  tags: ["staging"]
+}
+
+-- An assertion fails when its query returns at least one row.
+SELECT
+  row_count
+FROM
+  (SELECT COUNT(*) AS row_count FROM ${ref("stg_example")})
+WHERE
+  row_count = 0

@@ -33,6 +33,13 @@ class MappingProposal(BaseModel):
     assumptions: list[str] = []
 
 
+class StageReading(BaseModel):
+    """A launch stage read from a documentation page, with the sentence it was read from."""
+
+    value: Literal["ga", "preview", "private-preview", "unknown"]
+    evidence: str = ""
+
+
 @runtime_checkable
 class LLM(Protocol):
     def extract_requirements(self, document: Path) -> list[RequirementDraft]: ...
@@ -49,6 +56,8 @@ class LLM(Protocol):
 
     def draft_prose(self, section: str, manifest: Manifest) -> str: ...
 
+    def read_stage(self, title: str, description: str, page_text: str) -> StageReading: ...
+
 
 class FakeLLM:
     def __init__(
@@ -58,12 +67,14 @@ class FakeLLM:
         mappings: list[MappingProposal] | None = None,
         answer: str = "fake answer",
         prose: str = "fake prose",
+        stage_readings: dict[str, StageReading] | None = None,
     ):
         self.extractions = extractions or {}
         self.changes = changes or []
         self.mappings = mappings or []
         self.answer = answer
         self.prose = prose
+        self.stage_readings = stage_readings or {}
         self.calls: list[str] = []
 
     def extract_requirements(self, document: Path) -> list[RequirementDraft]:
@@ -85,3 +96,7 @@ class FakeLLM:
     def draft_prose(self, section, manifest) -> str:
         self.calls.append("draft_prose")
         return f"{self.prose} [{section}]"
+
+    def read_stage(self, title, description, page_text) -> StageReading:
+        self.calls.append("read_stage")
+        return self.stage_readings.get(title, StageReading(value="unknown"))

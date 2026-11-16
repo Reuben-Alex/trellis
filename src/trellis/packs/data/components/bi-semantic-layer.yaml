@@ -8,6 +8,10 @@ signals:
 - business intelligence
 - semantic layer
 - self-service reporting
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/looker/docs/release-notes
 generator: composed
 questions:
 - id: bi_tool

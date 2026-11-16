@@ -11,7 +11,7 @@ When later documents change the picture, it updates that repo without discarding
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational)
 ![Status](https://img.shields.io/badge/status-alpha-orange)
-![Tests](https://img.shields.io/badge/tests-336%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-384%20passing-brightgreen)
 
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
@@ -131,6 +131,7 @@ infra/ge-agent-platform/    Google's Gemini Enterprise blueprint (unmodified, pi
 infra/foundations/          Landing zone Terraform, one file per component in the engagement
 infra/data/                 Data platform Terraform
 infra/ml/                   ML and search Terraform
+data/, ml/                  Starter code per component instance (Dataform, DAGs, Beam, pipelines, scripts)
 scripts/register_agents.sh  Registers deployed agents in Gemini Enterprise
 .github/workflows/          Pull request checks and on-demand deployment
 docs/architecture.md        Components, decisions, manual steps
@@ -183,14 +184,19 @@ SOW contents are sent only to Gemini in the project you configure.
 |---|---|
 | `agentic` | ADK agents on Agent Runtime and Cloud Run, Gemini Enterprise apps, native connectors, MCP tools. Full scaffolding for 15 components, assessment for 11 more, 11 feasibility rules. |
 | `foundations` | Folders, projects, Shared VPC, VPN or Interconnect, workforce identity federation, organization policies, VPC Service Controls, central logging, CI/CD baseline. Terraform for all 9 components, 8 feasibility rules. |
-| `data` | BigQuery warehouse, batch ingestion, Datastream replication, Pub/Sub streaming, Dataform, managed Airflow, governance, Looker. Terraform for all 8 components, 8 feasibility rules. |
-| `ml_search` | Training pipeline infrastructure, online serving, batch prediction, evaluation, RAG corpus, search app, vector search, Document AI. Terraform for all 8 components, 8 feasibility rules. |
+| `data` | BigQuery warehouse, batch ingestion, Datastream replication, Pub/Sub streaming, Dataform, managed Airflow, governance, Looker. Terraform for all 8 components, starter code for 3 (Dataform project, Airflow DAG, Beam streaming pipeline), 8 feasibility rules. |
+| `ml_search` | Training pipeline infrastructure, online serving, batch prediction, evaluation, RAG corpus, search app, vector search, Document AI. Terraform for all 8 components, starter code for 5 (Kubeflow training pipeline, batch prediction, evaluation, RAG import, document processing), 8 feasibility rules. |
 
-The `foundations`, `data` and `ml_search` packs generate infrastructure only: Terraform built on
+The `foundations`, `data` and `ml_search` packs generate Terraform built on
 [Cloud Foundation Fabric](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric) modules pinned to
-`v60.0.0`, with one file per component under `infra/foundations/`, `infra/data/` and `infra/ml/`. They do
-not generate pipeline, SQL or training code. Each root is independent and validates on its own; apply
-foundations first.
+`v60.0.0`, with one file per component under `infra/foundations/`, `infra/data/` and `infra/ml/`. Each root
+is independent and validates on its own; apply foundations first.
+
+Where an engineer has something to extend, a component also gets starter code, one directory per
+instance: `data/dataform/<name>/`, `data/dags/<name>/`, `data/streaming/<name>/`, `ml/pipelines/<name>/`,
+`ml/batch/<name>/`, `ml/evaluation/<name>/`, `ml/rag/<name>/` and `ml/documents/<name>/`. Starters are
+deliberately skeletons: one worked example of the pattern, no business logic, and placeholders that fail
+loudly (the training pipeline's register step raises until someone writes it).
 
 A component with no template (11 in the agentic pack) still drives the interview and appears in the
 assessment; the scaffold contains a stub for it, and traceability marks its requirements
@@ -204,6 +210,22 @@ them in this order and records your choice as a decision:
 3. Native Gemini Enterprise connector
 4. Integration Connectors
 5. Self-hosted MCP Toolbox for Databases
+
+### Keeping launch stages current
+
+Each catalogue entry records the launch stage of what it creates, the date it was checked and the page it
+was read from. Entries older than 60 days are flagged in assessments. To re-check them:
+
+```shell
+uv run trellis refresh-stages              # every pack
+uv run trellis refresh-stages --pack data  # one pack
+```
+
+For each entry Trellis fetches the source page and asks the model for the stage and the sentence that states
+it. A reading whose quoted sentence is not actually on the page is discarded. You then accept or skip each
+proposed change, and confirm the unchanged ones in one step; accepted results are written back into the
+component's YAML, touching only its `stage` block. Entries it could not check are listed for you to verify
+by hand. Review the result with `git diff` before committing.
 
 ## Writing a pack
 
@@ -304,9 +326,11 @@ Trellis is alpha. What has and has not been exercised:
 
 | Area | State |
 |---|---|
-| Core flow (ingest, assess, scaffold, update) | Covered by 336 automated tests with a fake model |
+| Core flow (ingest, assess, scaffold, update) | Covered by 384 automated tests with a fake model |
 | agents-cli generation, generated agent import | Verified against the real tools |
 | Generated Terraform for all four packs | Passes real `terraform validate`; never planned or applied against a live project |
+| Generated starter code | Checked with the real toolchains: Dataform compile, Kubeflow pipeline compile, Beam graph build, Airflow 2 and 3 import, SDK call signatures. Never run against Google Cloud |
+| `refresh-stages` | Page fetching and quote matching verified against the live pages for all recorded stages; the model step has only run against a stub |
 | Gemini calls | Tested against a stub client only; not yet run against the live API |
 | Deploying, registering an agent in Gemini Enterprise, CMEK through Terraform | Not yet run against a live Google Cloud project |
 | macOS and Linux | Not yet run; developed and tested on Windows |
@@ -321,15 +345,15 @@ Also worth knowing:
 - In the foundations, data and ML Terraform, IAM role choices, baseline organization policies and firewall
   defaults are starting points to review, and some placeholders pass `validate` but must be replaced before
   `plan`.
-- Rules for the foundations, data and ML packs were checked against Google's documentation on 2026-11-16.
+- Rules for the foundations, data and ML packs were checked against Google's documentation on 2026-11-16,
+  and launch stages on 2026-11-17. Sixteen of those 25 components have a recorded stage; for the other nine
+  no Google page states one, so none is recorded.
 - On Windows, Terraform needs `git config --global core.longpaths true`.
 
 ## Roadmap
 
-- Starter code for the data and ML packs (Dataform projects, DAGs, training pipeline skeletons)
-- Launch-stage data for the foundations, data and ML components
+- Launch stages for the nine foundations, data and ML components where Google publishes no stage statement
 - Git hosts other than GitHub
-- Refreshing catalogue stage data from Google's documentation
 
 ## Acknowledgements
 

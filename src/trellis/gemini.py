@@ -7,7 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from trellis.catalogue import Component
-from trellis.llm import LLMError, MappingProposal, RequirementChange, RequirementDraft
+from trellis.llm import LLMError, MappingProposal, RequirementChange, RequirementDraft, StageReading
 from trellis.manifest import Manifest, Requirement
 
 
@@ -49,6 +49,15 @@ MAP_PROMPT = """Map the requirements below to components from the catalogue belo
 - `instance_name`: short, lowercase letters, digits and hyphens, starting with a letter, unique across proposals.
 - `rationale`: one sentence.
 - `assumptions`: anything the documents do not state but this mapping relies on. Empty if none."""
+
+STAGE_PROMPT = """Below is the text of a Google documentation page. Decide the launch stage of the named product or
+feature as this page states it.
+- `value`: `ga` if the page says it is generally available; `preview` if it says Preview, public preview or
+  pre-GA; `private-preview` if it says private preview, allowlist-only or early access; otherwise `unknown`.
+- `evidence`: the single sentence from the page that states this, copied character for character.
+  Do not paraphrase, shorten or join sentences. Leave it empty when `value` is `unknown`.
+- Answer `unknown` unless the page states the stage of this specific product or feature. The absence of a
+  preview notice is not evidence of general availability."""
 
 ANSWER_PROMPT = """Answer the operator's question about this engagement using only the documents and the engagement state below.
 If they do not contain the answer, say so. Be brief and cite the document location where you can."""
@@ -153,3 +162,14 @@ class GeminiLLM:
     def draft_prose(self, section: str, manifest: Manifest) -> str:
         prompt = PROSE_PROMPTS.get(section, f"Write a short '{section}' section for this engagement. Plain prose.")
         return self._text([prompt, f"Engagement state:\n{_state(manifest)}"]).strip()
+
+    def read_stage(self, title: str, description: str, page_text: str) -> StageReading:
+        config = {"response_mime_type": "application/json", "response_schema": StageReading}
+        contents = [STAGE_PROMPT, f"Product or feature: {title}. {description}", f"Page text:\n{page_text}"]
+        error: Exception | None = None
+        for _ in range(2):
+            try:
+                return StageReading.model_validate_json(self._text(contents, config))
+            except ValidationError as e:
+                error = e
+        raise LLMError(f"Gemini returned an unusable response twice: {error}")

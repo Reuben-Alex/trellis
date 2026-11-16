@@ -1,0 +1,40 @@
+# Dataform project: {{ component.instance_name }}
+
+Starter content for the Dataform repository `{{ component.instance_name }}` that
+`infra/data/sql-transformation.tf` creates. It is a skeleton with one worked example of each building block;
+it contains no client logic.
+
+| File | What it is |
+|---|---|
+| `workflow_settings.yaml` | Default location, dataset and Dataform core version |
+| `definitions/sources/source_table.sqlx` | Declaration of one raw table that already exists in BigQuery |
+| `definitions/staging/stg_example.sqlx` | One staging view that selects from the declared table |
+| `definitions/assertions/assert_stg_example_has_rows.sqlx` | One data quality test on the staging view |
+
+## What to change
+
+1. Search this directory for `trellis: manual` and replace every `REPLACE_ME`. The table name appears twice: in the
+   declaration and in the `ref()` of the staging model.
+2. Rename `stg_example` and add one declaration and one staging model per raw table, then build the client's
+   models on top of the staging views.
+3. Replace the example assertion with tests that matter to the client (uniqueness, non-null keys, freshness).
+
+## Compile locally
+
+Needs Node.js. No Google Cloud credentials are required to compile.
+
+```shell
+npx @dataform/cli@3.1.5 compile
+```
+
+## Put it in the Dataform repository
+
+Dataform reads `workflow_settings.yaml` from the root of its repository, so the contents of this directory, not
+the directory itself, go to the root of the repository `{{ component.instance_name }}`:
+
+- If the repository is linked to an external Git repository, push these files to the root of that repository's
+  default branch.
+- Otherwise create a development workspace in the Google Cloud console, add the files there and commit.
+
+Workflows run as the service account `{{ component.instance_name }}-dataform`, also created in
+`infra/data/sql-transformation.tf`.

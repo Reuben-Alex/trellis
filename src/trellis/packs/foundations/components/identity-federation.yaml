@@ -8,6 +8,10 @@ signals:
 - Entra ID
 - Active Directory
 - group-based access
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/iam/docs/release-notes
 generator: composed
 questions:
 - id: idp

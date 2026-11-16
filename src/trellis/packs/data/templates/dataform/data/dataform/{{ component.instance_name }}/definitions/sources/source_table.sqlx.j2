@@ -1,0 +1,11 @@
+{% set warehouses = instances_of("data.bigquery-warehouse") %}
+config {
+  type: "declaration",
+{% if warehouses | length == 1 %}
+  schema: {{ (warehouses[0].instance_name | replace("-", "_") ~ "_raw") | tojson }},
+{% else %}
+  schema: "REPLACE_ME", // trellis: manual — BigQuery dataset that holds the raw table
+{% endif %}
+  name: "REPLACE_ME", // trellis: manual — name of a raw table that already exists in BigQuery
+  description: "A raw table loaded by ingestion. Declaring it lets models select from it with ref()."
+}

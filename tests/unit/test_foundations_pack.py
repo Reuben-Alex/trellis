@@ -293,3 +293,21 @@ def test_hostile_answers_stay_inside_their_strings(cat, tmp_path):
         assert "${var.billing_account}" not in stripped and "%{if" not in stripped, name
         # the answer never starts a line of its own: the raw newline was escaped
         assert not any(line.startswith("${var.billing_account}") for line in text.splitlines()), name
+
+
+# --- launch stages -----------------------------------------------------------------------------
+
+
+def test_recorded_stages_are_well_formed(cat):
+    for c in cat.pack("foundations").components:
+        if c.stage is None:
+            continue
+        assert c.stage.value in ("ga", "preview", "private-preview"), c.id
+        assert c.stage.verified_on.isoformat() == "2026-11-17", c.id
+        assert c.stage.source_url.startswith("https://"), c.id
+
+
+def test_which_components_have_a_stage(cat):
+    # PF and LOG have none: no official page states the stage of what their templates create.
+    staged = {c.id for c in cat.pack("foundations").components if c.stage is not None}
+    assert staged == {ORG, VPC, HYB, IDF, POL, SC, CICD}

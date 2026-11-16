@@ -7,6 +7,10 @@ signals:
 - organization setup
 - folder structure
 - resource hierarchy
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/resource-manager/docs/release-notes
 generator: composed
 questions:
 - id: existing_org

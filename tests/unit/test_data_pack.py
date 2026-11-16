@@ -1,10 +1,12 @@
 import re
 
 import pytest
+import yaml
 from helpers import D, ci, manifest_with
 
 from trellis.catalogue import load_catalogue
 from trellis.generators.base import generate_all
+from trellis.generators.template import TemplateGenerator
 from trellis.rules import load_pack_rules, run_rules
 
 P = "data."
@@ -14,6 +16,9 @@ ALL = [WH, BATCH, CDC, STREAM, SQL, ORCH, GOV, BI]
 ROOT = "infra/data"
 FABRIC = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/"
 HOSTILE = 'EU"\n${file("/etc/passwd")} %{if true}x%{endif}'
+GENS = {"template": TemplateGenerator()}
+STARTERS = {SQL: "dataform", ORCH: "airflow_dags", STREAM: "beam_streaming"}
+STAGES = {SQL: "ga", ORCH: "ga", CDC: "ga", BI: "ga"}  # the other four have no page that states their stage
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +46,7 @@ def full_manifest(**shared):
 
 def render(cat, tmp_path, m):
     out = tmp_path / "repo"
-    generate_all(m, cat, out, {})
+    generate_all(m, cat, out, GENS)
     return out / ROOT
 
 
@@ -74,10 +79,21 @@ def test_pack_loads_with_all_components_templated(cat):
     assert {c.id for c in pack.components} == set(ALL)
     for cid in ALL:
         c = cat.get(cid)
-        assert c.generator == "composed" and c.route == "none", cid
+        assert c.route == "none", cid
+        assert (c.generator, c.template) == (("template", STARTERS[cid]) if cid in STARTERS else ("composed", None)), cid
         assert c.manual_steps and c.description.endswith("."), cid
-        assert c.stage is None or c.stage.verified_on.isoformat() == "2026-11-16", cid
     assert 4 <= len(load_pack_rules(pack)) <= 8
+
+
+def test_stages_are_recorded_only_where_a_page_states_them(cat):
+    for cid in ALL:
+        stage = cat.get(cid).stage
+        if cid not in STAGES:
+            assert stage is None, cid
+            continue
+        assert stage.value == STAGES[cid], cid
+        assert stage.verified_on.isoformat() == "2026-11-17", cid
+        assert stage.source_url.startswith("https://docs.cloud.google.com/"), cid
 
 
 def test_questions_kept_and_added(cat):
@@ -310,3 +326,142 @@ def test_hostile_answer_stays_inside_its_string(cat, tmp_path):
         assert escaped in files[name], name
         assert "\n${file" not in files[name] and '"EU"' not in files[name], name
     assert r'"eu\"\n$${file(\"/etc/passwd\")} %%{if true}x%%{endif}"' in files["governance-catalogue.tf"]
+
+
+# --- starter code ------------------------------------------------------------------------------------------
+
+DATAFORM_FILES = {
+    ".gitignore",
+    "README.md",
+    "workflow_settings.yaml",
+    "definitions/sources/source_table.sqlx",
+    "definitions/staging/stg_example.sqlx",
+    "definitions/assertions/assert_stg_example_has_rows.sqlx",
+}
+DAG_FILES = {"README.md", "example_dag.py"}
+STREAM_FILES = {"README.md", "pipeline.py", "requirements.txt"}
+NASTY = HOSTILE + " {{ 7 * 7 }} {% raw %} ' \"\"\" \\"
+
+
+def starters(cat, tmp_path, m):
+    render(cat, tmp_path, m)
+    base = tmp_path / "repo" / "data"
+    return {p.relative_to(base).as_posix(): p.read_bytes().decode("utf-8") for p in base.rglob("*") if p.is_file()}
+
+
+def assert_starters_well_formed(files):
+    for name, text in files.items():
+        assert "\r" not in text and text.endswith("\n"), name
+        if name.endswith(".py"):
+            compile(text, name, "exec")
+        if name.endswith((".yaml", ".yml")):
+            assert isinstance(yaml.safe_load(text), dict), name
+        if not name.endswith("README.md"):
+            for line in text.splitlines():
+                assert "REPLACE_ME" not in line or "trellis: manual — " in line, f"{name}: {line}"
+
+
+def assert_no_template_syntax(files):
+    for name, text in files.items():
+        assert "{{" not in text and "{%" not in text and "%}" not in text and "{#" not in text, name
+
+
+def test_starters_render_once_per_instance(cat, tmp_path):
+    m = manifest_with(
+        ci("wh", WH, location="EU"),
+        ci("models", SQL),
+        ci("marts", SQL),
+        ci("airflow", ORCH, airflow_version="2"),
+        ci("airflow-next", ORCH, airflow_version="3"),
+        ci("events", STREAM),
+        ci("clicks", STREAM),
+    )
+    files = starters(cat, tmp_path, m)
+    expected = {f"dataform/{i}/{f}" for i in ("models", "marts") for f in DATAFORM_FILES}
+    expected |= {f"dags/{i}/{f}" for i in ("airflow", "airflow-next") for f in DAG_FILES}
+    expected |= {f"streaming/{i}/{f}" for i in ("events", "clicks") for f in STREAM_FILES}
+    assert set(files) == expected
+    assert_starters_well_formed(files)
+    assert_no_template_syntax(files)
+    # the Terraform for the same instances is still rendered by the pack's root
+    assert {"sql-transformation.tf", "orchestration.tf", "stream-processing.tf"} <= set(tf_files(tmp_path / "repo" / ROOT))
+    for name, text in files.items():
+        if name.endswith("README.md"):
+            assert name.split("/")[1] in text and "infra/data/" in text, name
+
+
+def test_components_without_starter_code_render_nothing_under_data(cat, tmp_path):
+    m = manifest_with(*[ci(f"c{i}", cid) for i, cid in enumerate(ALL) if cid not in STARTERS])
+    assert starters(cat, tmp_path, m) == {}
+
+
+def test_dataform_starter_follows_the_warehouse(cat, tmp_path):
+    files = starters(cat, tmp_path, manifest_with(ci("sales-wh", WH, location=" europe-west1 "), ci("models", SQL)))
+    settings = yaml.safe_load(files["dataform/models/workflow_settings.yaml"])
+    assert settings["defaultDataset"] == "sales_wh_curated" and settings["defaultLocation"] == "europe-west1"
+    assert settings["defaultAssertionDataset"] == "dataform_assertions"
+    assert re.fullmatch(r"3\.\d+\.\d+", settings["dataformCoreVersion"])
+    assert "defaultProject" not in settings  # Dataform then uses the project that holds the repository
+    source = files["dataform/models/definitions/sources/source_table.sqlx"]
+    assert 'type: "declaration"' in source and 'schema: "sales_wh_raw"' in source
+    assert 'name: "REPLACE_ME", // trellis: manual — ' in source
+    staging = files["dataform/models/definitions/staging/stg_example.sqlx"]
+    assert 'type: "view"' in staging and '${ref("REPLACE_ME")} -- trellis: manual — ' in staging
+    assertion = files["dataform/models/definitions/assertions/assert_stg_example_has_rows.sqlx"]
+    assert 'type: "assertion"' in assertion and '${ref("stg_example")}' in assertion
+    assert "node_modules/" in files["dataform/models/.gitignore"]
+
+
+@pytest.mark.parametrize("warehouses", [[], [ci("a", WH, location="EU"), ci("b", WH, location="US")], [ci("a", WH)]])
+def test_dataform_starter_does_not_guess_the_warehouse(cat, tmp_path, warehouses):
+    files = starters(cat, tmp_path, manifest_with(*warehouses, ci("models", SQL)))
+    assert_starters_well_formed(files)
+    text = files["dataform/models/workflow_settings.yaml"]
+    settings = yaml.safe_load(text)
+    assert settings["defaultLocation"] == "REPLACE_ME"
+    assert (settings["defaultDataset"] == "REPLACE_ME") == (len(warehouses) != 1)
+    assert ('schema: "REPLACE_ME"' in files["dataform/models/definitions/sources/source_table.sqlx"]) == (len(warehouses) != 1)
+
+
+@pytest.mark.parametrize(("answer", "airflow"), [("3", 3), ("2", 2), ("1", 2), ("none", 2), (None, 2)])
+def test_dag_matches_the_airflow_version_of_the_environment(cat, tmp_path, answer, airflow):
+    answers = {} if answer is None else {"airflow_version": answer}
+    root = render(cat, tmp_path, manifest_with(ci("nightly-jobs", ORCH, **answers)))
+    dag = (tmp_path / "repo/data/dags/nightly-jobs/example_dag.py").read_text(encoding="utf-8")
+    assert f'image_version = "composer-3-airflow-{airflow}"' in tf_files(root)["orchestration.tf"]
+    assert f"composer-3-airflow-{airflow}" in dag
+    assert ("from airflow.sdk import dag, task" in dag) == (airflow == 3)
+    assert ("from airflow.decorators import dag, task" in dag) == (airflow == 2)
+    assert 'dag_id="nightly-jobs_example"' in dag
+    assert f"Airflow {airflow}" in (tmp_path / "repo/data/dags/nightly-jobs/README.md").read_text(encoding="utf-8")
+
+
+def test_streaming_starter_reads_the_generated_subscription(cat, tmp_path):
+    files = starters(cat, tmp_path, manifest_with(ci("events", STREAM)))
+    pipeline = files["streaming/events/pipeline.py"]
+    assert "beam.io.ReadFromPubSub(subscription=" in pipeline and "beam.io.WriteToBigQuery(" in pipeline
+    assert "streaming=True" in pipeline
+    assert re.fullmatch(r"apache-beam\[gcp\]==2\.\d+\.\d+\n", files["streaming/events/requirements.txt"])
+    readme = files["streaming/events/README.md"]
+    assert "subscriptions/events-dataflow" in readme and "events-dataflow@" in readme
+    assert 'name       = "events"' in tf_files(tmp_path / "repo" / ROOT)["stream-processing.tf"]
+
+
+def test_hostile_answers_cannot_reach_starter_code(cat, tmp_path):
+    def manifest(value, location):
+        return manifest_with(
+            ci("wh", WH, location=location),
+            ci("models", SQL, existing_models=value, modelling_approach=value, git_remote=value),
+            ci("airflow", ORCH, pipeline_count=value, existing_airflow=value, airflow_version=value, environment_size=value),
+            ci("events", STREAM, event_sources=value, throughput=value, latency=value),
+        )
+
+    benign = starters(cat, tmp_path / "benign", manifest("x", "EU"))
+    hostile = starters(cat, tmp_path / "hostile", manifest(NASTY, NASTY))
+    assert_starters_well_formed(hostile)
+    settings = "dataform/models/workflow_settings.yaml"
+    assert yaml.safe_load(hostile[settings]) == {**yaml.safe_load(benign[settings]), "defaultLocation": NASTY.strip()}
+    assert hostile[settings].count("\n") == benign[settings].count("\n")  # the answer stays on its own line
+    for name in set(benign) - {settings}:
+        assert hostile[name] == benign[name], name
+    assert_no_template_syntax({k: v for k, v in hostile.items() if k != settings})

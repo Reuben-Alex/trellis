@@ -1,0 +1,51 @@
+"""Streaming pipeline skeleton: Pub/Sub subscription -> parse -> BigQuery table.
+
+Apache Beam, meant to run on Dataflow with the subscription, service account and staging bucket created in
+infra/data/stream-processing.tf. It contains no client logic: parse_event is the place to add it.
+See README.md for how to run it.
+"""
+
+import argparse
+import json
+import logging
+
+import apache_beam as beam
+from apache_beam.options.pipeline_options import PipelineOptions
+
+
+def parse_event(message: bytes) -> dict:
+    """Turn one Pub/Sub message into one BigQuery row (a dict keyed by column name).
+
+    Replace with the client's mapping. As written it expects each message to be a JSON object whose keys match
+    the table's columns. A message that raises here is retried indefinitely; route failures to a dead-letter
+    output before going to production.
+    """
+    return json.loads(message.decode("utf-8"))
+
+
+def build(pipeline: beam.Pipeline, subscription: str, table: str):
+    return (
+        pipeline
+        | "ReadEvents" >> beam.io.ReadFromPubSub(subscription=subscription)
+        | "ParseEvents" >> beam.Map(parse_event)
+        | "WriteRows"
+        >> beam.io.WriteToBigQuery(
+            table,
+            create_disposition=beam.io.BigQueryDisposition.CREATE_NEVER,
+            write_disposition=beam.io.BigQueryDisposition.WRITE_APPEND,
+        )
+    )
+
+
+def run(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input_subscription", required=True, help="projects/PROJECT_ID/subscriptions/NAME")
+    parser.add_argument("--output_table", required=True, help="PROJECT_ID:DATASET.TABLE; the table must exist")
+    args, beam_args = parser.parse_known_args(argv)
+    with beam.Pipeline(options=PipelineOptions(beam_args, streaming=True)) as pipeline:
+        build(pipeline, args.input_subscription, args.output_table)
+
+
+if __name__ == "__main__":
+    logging.getLogger().setLevel(logging.INFO)
+    run()

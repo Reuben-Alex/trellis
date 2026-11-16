@@ -1,0 +1,37 @@
+{% macro said(key) %}{{ (answers.get(key) or "not recorded") | replace("\r", " ") | replace("\n", " ") }}{% endmacro %}
+{% set to_bucket = answers.get("destination") == "cloud-storage" %}
+# {{ component.instance_name }}: batch prediction starter
+
+One script that submits a batch prediction job for a model in the Model Registry and waits for it. It is a
+skeleton: it knows nothing about the model or its input. The infrastructure it uses (service account, bucket{{ "" if to_bucket else ", results dataset" }})
+is created by `infra/ml/batch-prediction.tf`.
+
+What the engagement recorded:
+
+- Records per run: {{ said("volume") }}
+- Schedule: {{ said("schedule") }}
+- Results go to: {{ "the batch bucket, under `predictions/`" if to_bucket else "the BigQuery results dataset" }}
+
+## Before the first run
+
+1. Apply `infra/ml`.
+2. In `settings.py`, replace each `REPLACE_ME` (they are marked `trellis: manual`).
+3. Upload the model to the Model Registry.
+4. Give the platform's service agent read access to the input data. The job's own service account is used
+   by the model's container only; reading the input and writing the results is done by the service agent.
+
+## Run
+
+```shell
+pip install -r requirements.txt
+python submit_batch_prediction.py --model MODEL --source bq://PROJECT.DATASET.TABLE
+```
+
+Add `--machine-type` for a custom-trained model.
+
+## What to change
+
+- `submit_batch_prediction.py`: the input format, replica counts and anything else the model needs, in
+  `job_arguments`. Search for `trellis: manual`.
+- The schedule is not set up. Run the script from the client's scheduler or orchestrator, as an identity
+  that may use the batch service account.

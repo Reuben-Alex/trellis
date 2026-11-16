@@ -8,6 +8,10 @@ signals:
 - database replication
 - Datastream
 - near real-time replication
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/datastream/docs/release-notes
 generator: composed
 questions:
 - id: source_database

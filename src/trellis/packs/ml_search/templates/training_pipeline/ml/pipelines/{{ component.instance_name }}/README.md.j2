@@ -1,0 +1,51 @@
+{% macro said(key) %}{{ (answers.get(key) or "not recorded") | replace("\r", " ") | replace("\n", " ") }}{% endmacro %}
+# {{ component.instance_name }}: training pipeline skeleton
+
+A Kubeflow Pipelines definition with four placeholder steps (prepare, train, evaluate, register) that all run
+one trainer image. It is a skeleton: it compiles and its plumbing can be run, and it contains no model, no
+features and no data access. The infrastructure it uses (service account, artifact bucket, image repository)
+is created by `infra/ml/custom-training-pipeline.tf`.
+
+What the engagement recorded:
+
+- Use case: {{ said("use_case") }}
+- Training data: {{ said("training_data") }}
+- Retraining: {{ said("retrain_frequency") }}
+
+## Files
+
+| File | What it is |
+|---|---|
+| `settings.py` | project, region and the resource names from the Terraform |
+| `pipeline.py` | the pipeline definition |
+| `submit.py` | compiles the pipeline and submits a run |
+| `trainer/task.py` | the code of the four steps, one sub-command each |
+| `Dockerfile`, `trainer/requirements.txt` | the trainer image |
+| `requirements.txt` | what `submit.py` needs |
+
+## Before the first run
+
+1. Apply `infra/ml`.
+2. In `settings.py`, replace each `REPLACE_ME` (they are marked `trellis: manual`).
+3. Build the trainer image and push it to the address in `settings.TRAINER_IMAGE`, for example with
+   `gcloud builds submit --tag <TRAINER_IMAGE> .` from this directory.
+4. Grant whoever submits runs the Service Account User role on the pipeline service account, and grant that
+   service account read access to the training data.
+
+## Run
+
+```shell
+pip install -r requirements.txt
+python submit.py --compile-only   # writes pipeline.yaml, no credentials needed
+python submit.py                  # submits a run as the pipeline service account
+```
+
+As generated, a run passes empty stand-in artifacts through prepare, train and evaluate and then fails at
+register on purpose: there is no model to register yet.
+
+## What to change
+
+- `trainer/task.py`: replace the body of each step. Search for `trellis: manual`.
+- `trainer/requirements.txt`: add the training framework and client libraries the steps use.
+- `pipeline.py`: add pipeline parameters, machine types and further steps as the model needs.
+- Scheduling for retraining is not set up; add a pipeline schedule once the pipeline is real.

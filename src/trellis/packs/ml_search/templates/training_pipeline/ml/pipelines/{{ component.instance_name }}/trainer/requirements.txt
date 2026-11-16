@@ -1,0 +1,2 @@
+# Packages the trainer image needs. The skeleton uses the standard library only; add the training
+# framework and the Google Cloud clients the steps use, with pinned versions.

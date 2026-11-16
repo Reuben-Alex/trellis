@@ -8,7 +8,8 @@ signals:
 - Pub/Sub
 - Dataflow
 - event-driven pipeline
-generator: composed
+generator: template
+template: beam_streaming
 questions:
 - id: event_sources
   text: What produces the events?
@@ -29,5 +30,5 @@ questions:
   - in-country
   shared: security.data_residency
 manual_steps:
-- The Dataflow job itself is not generated; deploy it with the worker service account and staging bucket created in infra/data/stream-processing.tf.
+- Only a pipeline skeleton is generated, in data/streaming/<name>/; complete it and deploy the Dataflow job with the worker service account and staging bucket created in infra/data/stream-processing.tf.
 - When data residency is required, check that the region in the topic's message storage policy is the one the client agreed to.

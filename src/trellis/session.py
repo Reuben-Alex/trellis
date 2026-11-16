@@ -577,8 +577,17 @@ def main(argv: list[str] | None = None, io: IO | None = None, llm: LLM | None = 
     io = io or TerminalIO()
     home = Path(os.environ.get("TRELLIS_HOME") or Path.home() / "trellis-engagements")
 
-    if args and args[0].count("/") != 1:
-        io.show("Usage: trellis [<client>/<engagement>]")
+    refreshing = bool(args) and args[0] == "refresh-stages"
+    pack_filter = None
+    if refreshing:
+        rest = args[1:]
+        if len(rest) == 2 and rest[0] == "--pack":
+            pack_filter = rest[1]
+        elif rest:
+            io.show("Usage: trellis refresh-stages [--pack <name>]")
+            return 2
+    elif args and args[0].count("/") != 1:
+        io.show("Usage: trellis [<client>/<engagement>]\n       trellis refresh-stages [--pack <name>]")
         return 2
     try:
         catalogue = load_catalogue()
@@ -593,6 +602,17 @@ def main(argv: list[str] | None = None, io: IO | None = None, llm: LLM | None = 
         except LLMConfigError as e:
             io.show(f"Trellis is not configured: {e}")
             return 2
+
+    if refreshing:
+        from datetime import date as _date
+
+        from trellis import stages
+
+        try:
+            return stages.refresh(catalogue, llm, io, _date.today(), fetch=stages.fetch_text, pack=pack_filter)
+        except (KeyboardInterrupt, EOFError):
+            io.show("Stopped. Changes accepted so far are saved.")
+            return 0
 
     session = Session(
         home=home,

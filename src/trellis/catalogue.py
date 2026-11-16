@@ -50,6 +50,7 @@ class Component(BaseModel):
     template: str | None = None
     manual_steps: list[str] = []
     pack: str = ""
+    source_file: Path | None = None  # the YAML file this entry was loaded from
 
 
 class Pack(BaseModel):
@@ -93,7 +94,7 @@ def _read_yaml(path: Path) -> dict:
 
 def _load_component(path: Path, pack_name: str, pack_dir: Path) -> Component:
     try:
-        c = Component.model_validate({**_read_yaml(path), "pack": pack_name})
+        c = Component.model_validate({**_read_yaml(path), "pack": pack_name, "source_file": path})
     except ValidationError as e:
         raise CatalogueError(f"{path}: {e}") from e
     for q in c.questions:

@@ -1,7 +1,7 @@
 id: ml.document-processing
 domain: ml_search
 title: Document processing
-description: Extraction of structured data from documents with Document AI. The scaffold provides one processor and its input and output buckets.
+description: Extraction of structured data from documents with Document AI. The scaffold provides one processor, its input and output buckets and a script that runs a batch.
 signals:
 - document processing
 - Document AI
@@ -12,7 +12,8 @@ stage:
   value: ga
   verified_on: '2026-11-16'
   source_url: https://docs.cloud.google.com/document-ai/docs/processors-list
-generator: composed
+generator: template
+template: document_processing
 questions:
 - id: document_types
   text: Which document types are processed?
@@ -69,5 +70,5 @@ questions:
   shared: security.data_residency
 manual_steps:
 - Train or configure the processor version where the processor type needs it (custom extractor, classifier and splitter), and set the default version.
-- Build the step that sends documents from the input bucket to the processor and writes results to the output bucket; Terraform creates only the processor and the buckets.
+- Build the step that sends documents from the input bucket to the processor and writes results to the output bucket, starting from the script in ml/documents/<name>/; Terraform creates only the processor and the buckets.
 - If human review is required, design a review step outside Document AI; its Human-in-the-Loop feature is deprecated.

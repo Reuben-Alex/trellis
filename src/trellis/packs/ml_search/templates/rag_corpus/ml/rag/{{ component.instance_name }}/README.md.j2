@@ -1,0 +1,32 @@
+{% macro said(key) %}{{ (answers.get(key) or "not recorded") | replace("\r", " ") | replace("\n", " ") }}{% endmacro %}
+# {{ component.instance_name }}: document import starter
+
+One script that imports documents from the source bucket into the RAG Engine corpus. Both are created by
+`infra/ml/rag-corpus.tf`. It is a skeleton: it imports with the service's default parsing and chunking and
+knows nothing about the client's documents.
+
+What the engagement recorded:
+
+- Document sources: {{ said("sources") }}
+- Volume and rate of change: {{ said("document_count") }}
+
+## Before the first run
+
+1. Apply `infra/ml`.
+2. In `settings.py`, replace each `REPLACE_ME` (they are marked `trellis: manual`). The corpus id is the
+   last part of the corpus name, shown by `terraform state show` for the corpus resource.
+3. Copy the documents to `gs://<source bucket>/documents/`.
+4. Run as an identity that may use the AI platform in the project. The import reads the bucket on the
+   service's side; if the first run reports that it cannot, grant the identity it names read access.
+
+## Run
+
+```shell
+pip install -r requirements.txt
+python import_documents.py
+```
+
+## What to change
+
+- `import_documents.py`: chunking and parsing, in `import_config`. Search for `trellis: manual`.
+- Sources other than Cloud Storage, and re-importing on a schedule as documents change, are not set up.

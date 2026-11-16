@@ -8,6 +8,10 @@ signals:
 - guardrails
 - Security Command Center
 - compliance controls
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/organization-policy/release-notes
 generator: composed
 questions:
 - id: frameworks

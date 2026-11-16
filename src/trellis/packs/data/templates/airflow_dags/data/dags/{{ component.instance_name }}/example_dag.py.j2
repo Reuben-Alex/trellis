@@ -1,0 +1,37 @@
+{% set airflow = "3" if answers.get("airflow_version") == "3" else "2" %}
+"""Example DAG for the Airflow environment created in infra/data/orchestration.tf.
+
+A skeleton: two placeholder tasks that show the pattern (TaskFlow tasks, one passing its result to the next).
+Replace them with the client's pipelines. Written for Airflow {{ airflow }} (image composer-3-airflow-{{ airflow }}).
+"""
+
+from datetime import datetime
+
+{% if airflow == "3" %}
+from airflow.sdk import dag, task
+{% else %}
+from airflow.decorators import dag, task
+{% endif %}
+
+
+@dag(
+    dag_id={{ (component.instance_name ~ "_example") | tojson }},
+    schedule=None,  # trellis: manual — cron expression or preset such as "@daily"; None runs only when triggered
+    start_date=datetime(2026, 1, 1),
+    catchup=False,
+    tags=["example"],
+)
+def example():
+    @task
+    def extract() -> dict:
+        # Replace with real work, for example starting a BigQuery job or a Dataform workflow invocation.
+        return {"rows": 0}
+
+    @task
+    def report(result: dict) -> None:
+        print(f"extract returned {result}")
+
+    report(extract())
+
+
+example()

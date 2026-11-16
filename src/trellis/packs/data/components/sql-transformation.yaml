@@ -8,7 +8,12 @@ signals:
 - dbt
 - data modelling
 - ELT
-generator: composed
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/dataform/docs/release-notes
+generator: template
+template: dataform
 questions:
 - id: existing_models
   text: Are there existing transformations to migrate?
@@ -33,5 +38,6 @@ questions:
   - 'no'
   shared: security.cmek
 manual_steps:
+- Replace every REPLACE_ME in the starter Dataform project in data/dataform/<name>/ and put its contents at the root of the Dataform repository (see its README.md).
 - When linking an external Git repository, store the access token in Secret Manager and put the repository URL and secret version name in infra/data/sql-transformation.tf.
 - When CMEK is required, create the key in the repository's region first; Dataform applies CMEK only when the repository is created and the key cannot be changed or removed afterwards.

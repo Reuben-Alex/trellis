@@ -7,6 +7,10 @@ signals:
 - embeddings
 - similarity search
 - semantic search index
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/vertex-ai/docs/release-notes
 generator: composed
 questions:
 - id: vector_count

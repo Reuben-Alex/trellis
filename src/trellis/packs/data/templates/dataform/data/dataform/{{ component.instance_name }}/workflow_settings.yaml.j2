@@ -1,0 +1,17 @@
+{% set warehouses = instances_of("data.bigquery-warehouse") %}
+{% set wh = warehouses[0] if warehouses | length == 1 else none %}
+{% set location = wh.answers.get("location", "").strip() if wh else "" %}
+# Dataform workflow settings. Reference: https://docs.cloud.google.com/dataform/docs/manage-repository
+# defaultProject is left out on purpose: Dataform then uses the project that holds the repository.
+{% if location %}
+defaultLocation: {{ location | tojson }}
+{% else %}
+defaultLocation: REPLACE_ME # trellis: manual — BigQuery location of the datasets (for example EU, US or europe-west1)
+{% endif %}
+{% if wh %}
+defaultDataset: {{ (wh.instance_name | replace("-", "_") ~ "_curated") | tojson }}
+{% else %}
+defaultDataset: REPLACE_ME # trellis: manual — BigQuery dataset the models are created in
+{% endif %}
+defaultAssertionDataset: dataform_assertions
+dataformCoreVersion: 3.1.5

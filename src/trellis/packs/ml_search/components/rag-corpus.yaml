@@ -1,13 +1,18 @@
 id: ml.rag-corpus
 domain: ml_search
 title: RAG corpus
-description: A managed RAG Engine corpus that grounds model answers in the client's documents, without an agent. The scaffold provides the corpus and a bucket for source documents.
+description: A managed RAG Engine corpus that grounds model answers in the client's documents, without an agent. The scaffold provides the corpus, a bucket for source documents and a script that imports them.
 signals:
 - retrieval augmented generation
 - RAG
 - ground answers in documents
 - document question answering
-generator: composed
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/rag-engine/rag-overview
+generator: template
+template: rag_corpus
 questions:
 - id: sources
   text: Which document sources feed the corpus?
@@ -37,5 +42,5 @@ questions:
   - 'no'
   shared: security.cmek
 manual_steps:
-- Import the source documents into the corpus (console, API or SDK) after copying them to the source bucket; Terraform creates only the empty corpus and the bucket.
+- Import the source documents into the corpus after copying them to the source bucket, with the script in ml/rag/<name>/ or in the console; Terraform creates only the empty corpus and the bucket.
 - Check the RAG Engine launch stage and allowlist requirement for the chosen region before the first apply.

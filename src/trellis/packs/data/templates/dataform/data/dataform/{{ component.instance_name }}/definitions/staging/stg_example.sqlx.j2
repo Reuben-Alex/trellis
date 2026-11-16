@@ -1,0 +1,10 @@
+config {
+  type: "view",
+  description: "Example staging model: one view over one raw table. Rename and cast columns here, nothing more.",
+  tags: ["staging"]
+}
+
+SELECT
+  *
+FROM
+  ${ref("REPLACE_ME")} -- trellis: manual — the table name declared in definitions/sources/source_table.sqlx

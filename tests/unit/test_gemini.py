@@ -147,3 +147,18 @@ def test_answer_and_prose_return_text(tmp_path):
     assert "Which regions?" in client.text(0) and "Body of the SOW." in client.text(0)
     assert g.draft_prose("architecture-overview", m) == "Some prose."
     assert "Search SharePoint" in client.text(1)
+
+
+def test_read_stage_parses_reading_and_sends_the_page():
+    g, client = llm(json.dumps({"value": "preview", "evidence": "This feature is in Preview."}))
+    reading = g.read_stage("Beta connector", "Connects Beta.", "Beta connector. This feature is in Preview.")
+    assert (reading.value, reading.evidence) == ("preview", "This feature is in Preview.")
+    assert "Beta connector" in client.text() and "This feature is in Preview." in client.text()
+    assert "copied character for character" in client.text()
+
+
+def test_read_stage_rejects_values_outside_the_allowed_set():
+    g, client = llm(json.dumps({"value": "beta", "evidence": "x"}), json.dumps({"value": "beta", "evidence": "x"}))
+    with pytest.raises(LLMError):
+        g.read_stage("Beta", "d", "page")
+    assert len(client.calls) == 2

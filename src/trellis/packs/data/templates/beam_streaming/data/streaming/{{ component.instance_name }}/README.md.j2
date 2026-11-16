@@ -1,0 +1,33 @@
+# Streaming pipeline: {{ component.instance_name }}
+
+An Apache Beam pipeline skeleton for the `{{ component.instance_name }}` event stream. It reads the Pub/Sub
+subscription `{{ component.instance_name }}-dataflow`, turns each message into a row and appends it to a
+BigQuery table. The topic, subscription, worker service account and staging bucket come from
+`infra/data/stream-processing.tf`; the Dataflow job itself is deployed from here.
+
+`pipeline.py` contains no client logic. `parse_event` assumes each message is a JSON object whose keys match
+the table's columns, which is rarely true as it stands.
+
+## What to change
+
+1. Write the real mapping in `parse_event`, and add windowing or aggregation between the read and the write if
+   the client needs it.
+2. Create the output table (the pipeline does not create it) and grant the worker service account write access
+   to its dataset, for example `roles/bigquery.dataEditor`, in Terraform.
+3. Send messages that fail to parse to a dead-letter output instead of letting them retry indefinitely.
+
+## Run on Dataflow
+
+After the first `terraform apply` of `infra/data`, with Python 3.10 or later:
+
+```shell
+pip install -r requirements.txt
+python pipeline.py \
+  --input_subscription projects/PROJECT_ID/subscriptions/{{ component.instance_name }}-dataflow \
+  --output_table PROJECT_ID:DATASET.TABLE \
+  --runner DataflowRunner --project PROJECT_ID --region REGION \
+  --temp_location gs://PROJECT_ID-{{ component.instance_name }}-dataflow/temp \
+  --service_account_email {{ component.instance_name }}-dataflow@PROJECT_ID.iam.gserviceaccount.com
+```
+
+Use the region the client agreed to when data residency applies: workers process message contents there.

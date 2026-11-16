@@ -1,0 +1,33 @@
+{% macro said(key) %}{{ (answers.get(key) or "not recorded") | replace("\r", " ") | replace("\n", " ") }}{% endmacro %}
+# {{ component.instance_name }}: evaluation starter
+
+One script that runs an evaluation and appends its measures to a table in the BigQuery dataset created by
+`infra/ml/model-evaluation.tf`. It is a skeleton: the storing part works, the evaluating part is a
+placeholder that raises `NotImplementedError`. No measure, threshold or dataset is invented here.
+
+What the engagement recorded:
+
+- Quality measures that matter: {{ said("metrics") }}
+- A labelled evaluation dataset exists: {{ said("golden_dataset") }}
+
+## Before the first run
+
+1. Apply `infra/ml`.
+2. In `settings.py`, replace each `REPLACE_ME` (they are marked `trellis: manual`).
+3. Load the labelled evaluation data into the dataset, or build it with the client if none exists.
+4. Run as an identity that may run BigQuery jobs in the project and edit data in the dataset.
+
+## Run
+
+```shell
+pip install -r requirements.txt
+python evaluate.py --subject NAME
+```
+
+The results table is created by the first run: one row per measure and run, with `run_id`, `evaluated_at`,
+`subject`, `metric` and `value`.
+
+## What to change
+
+- `evaluate.py`: implement `compute_metrics`. Search for `trellis: manual`.
+- Monitoring of a deployed model and scheduled evaluation runs are not set up.

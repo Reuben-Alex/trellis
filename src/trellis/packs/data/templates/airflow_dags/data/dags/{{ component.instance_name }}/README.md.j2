@@ -1,0 +1,35 @@
+{% set airflow = "3" if answers.get("airflow_version") == "3" else "2" %}
+# Airflow DAGs: {{ component.instance_name }}
+
+DAGs for the managed Airflow environment `{{ component.instance_name }}` that `infra/data/orchestration.tf`
+creates. The environment runs Airflow {{ airflow }} (image `composer-3-airflow-{{ airflow }}`), and
+`example_dag.py` is written for that version.
+
+`example_dag.py` is a skeleton: two placeholder tasks, no schedule, no client logic.
+
+## What to change
+
+1. Replace the tasks in `example_dag.py` with real work and rename the file and its `dag_id`.
+2. Set `schedule` (search for `trellis: manual`).
+3. Add one file per pipeline. Keep code that runs at import time cheap: Airflow parses every file in the DAGs
+   folder repeatedly.
+{% if answers.get("airflow_version") == "1" %}
+4. The client's existing DAGs target Airflow 1, which this environment does not run. Migrate them to Airflow 2
+   before copying them here.
+{% elif airflow == "2" %}
+4. In Airflow 3 the decorators are imported from `airflow.sdk`; `airflow.decorators` is the Airflow 2 location.
+   Change the import if the environment is later upgraded.
+{% endif %}
+
+## Upload
+
+After the first `terraform apply` of `infra/data`:
+
+```shell
+gcloud composer environments storage dags import \
+  --environment {{ component.instance_name }} --location REGION --project PROJECT_ID \
+  --source example_dag.py
+```
+
+DAGs run as the service account `{{ component.instance_name }}-airflow`, created in the same Terraform file.
+Grant it the roles its tasks need there, not by hand.

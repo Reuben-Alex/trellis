@@ -1,10 +1,16 @@
+import json
 import re
+import subprocess
+import sys
+from datetime import date
 
 import pytest
+import yaml
 from helpers import D, ci, manifest_with
 
 from trellis.catalogue import load_catalogue
 from trellis.generators.base import generate_all
+from trellis.generators.template import TemplateGenerator
 from trellis.rules import load_pack_rules, run_rules
 
 M = "ml."
@@ -12,8 +18,21 @@ TRAIN, SERVE, BATCH, EVAL = M + "custom-training-pipeline", M + "online-serving"
 RAG, SEARCH, VECTOR, DOCAI = M + "rag-corpus", M + "enterprise-search-app", M + "vector-search", M + "document-processing"
 ALL = [TRAIN, SERVE, BATCH, EVAL, RAG, SEARCH, VECTOR, DOCAI]
 ROOT = "infra/ml"
+# component id -> (directory the starter renders into, template directory, files rendered per instance)
+STARTERS = {
+    TRAIN: ("ml/pipelines", "training_pipeline", {
+        "README.md", "settings.py", "pipeline.py", "submit.py", "requirements.txt", "Dockerfile",
+        "trainer/__init__.py", "trainer/task.py", "trainer/requirements.txt",
+    }),
+    BATCH: ("ml/batch", "batch_prediction", {"README.md", "settings.py", "submit_batch_prediction.py", "requirements.txt"}),
+    EVAL: ("ml/evaluation", "model_evaluation", {"README.md", "settings.py", "evaluate.py", "requirements.txt"}),
+    RAG: ("ml/rag", "rag_corpus", {"README.md", "settings.py", "import_documents.py", "requirements.txt"}),
+    DOCAI: ("ml/documents", "document_processing", {"README.md", "settings.py", "process_documents.py", "requirements.txt"}),
+}  # fmt: skip
 FABRIC = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/"
 HOSTILE = 'x"\n}\nresource "null_resource" "pwn" {}\n${var.pwn} %{if true}'
+# On top of that: Jinja delimiters, both Python quote styles, a backslash, a comment marker and a non-ASCII letter.
+HOSTILE_CODE = HOSTILE + " {{ 7 * 7 }} {% raw %} ''' \\ \"\"\" # é\r\nimport os"
 
 ANSWERS = {
     TRAIN: dict(use_case="Predict churn", training_data="BigQuery, labelled", retrain_frequency="monthly"),
@@ -50,7 +69,7 @@ def fired(cat, m, rule_id):
 
 def render(cat, m, tmp_path):
     out = tmp_path / "repo"
-    generate_all(m, cat, out, {})
+    generate_all(m, cat, out, {"template": TemplateGenerator()})
     return out
 
 
@@ -102,10 +121,21 @@ def test_pack_loads_with_all_components_templated(cat):
     pack = cat.pack("ml_search")
     assert {c.id for c in pack.components} == set(ALL)
     for c in pack.components:
-        assert c.generator == "composed", c.id
+        if c.id in STARTERS:
+            assert c.generator == "template" and c.template == STARTERS[c.id][1], c.id
+            assert (pack.path / "templates" / c.template).is_dir(), c.id
+        else:
+            assert c.generator == "composed" and c.template is None, c.id
         assert c.manual_steps, c.id
-        if c.stage:
-            assert c.stage.verified_on.isoformat() == "2026-11-16" and c.stage.source_url.startswith("https://")
+
+
+def test_stage_entries_are_dated_and_sourced(cat):
+    staged = {c.id: c.stage for c in cat.pack("ml_search").components if c.stage}
+    assert DOCAI in staged
+    for cid, stage in staged.items():
+        assert stage.value in ("ga", "preview", "private-preview"), cid  # never "unknown" for want of looking
+        assert date.fromisoformat(stage.verified_on.isoformat()) >= date(2026, 11, 16), cid
+        assert stage.source_url.startswith("https://docs.cloud.google.com/"), cid
 
 
 def test_existing_questions_kept_and_new_ones_added(cat):
@@ -337,3 +367,155 @@ def test_hostile_answers_stay_inside_their_strings(cat, tmp_path):
         assert not re.search(r"(?<![$%])[$%]\{(var\.pwn|if true)", text), name
         seen += text.count("null_resource")
     assert seen >= 5  # the payload did reach the files, escaped
+
+
+# --- starter code ----------------------------------------------------------------------------------------
+
+
+def starter_files(out, cid, name):
+    base = out / STARTERS[cid][0] / name
+    return {p.relative_to(base).as_posix(): p.read_text(encoding="utf-8") for p in sorted(base.rglob("*")) if p.is_file()}
+
+
+def check_starter(files, where):
+    for rel, text in files.items():
+        assert "{{" not in text and "{%" not in text and "{#" not in text, f"{where}/{rel}"
+        assert "\r" not in text, f"{where}/{rel}"
+        if rel.endswith(".py"):
+            compile(text, f"{where}/{rel}", "exec")
+        elif rel.endswith(".json"):
+            json.loads(text)
+        elif rel.endswith((".yaml", ".yml")):
+            yaml.safe_load(text)
+
+
+def settings_of(files):
+    """Run the generated settings module (plain assignments, no imports) and return its constants."""
+    ns = {}
+    exec(compile(files["settings.py"], "settings.py", "exec"), ns)  # noqa: S102
+    return {k: v for k, v in ns.items() if k.isupper()}
+
+
+@pytest.mark.parametrize("cid", list(STARTERS))
+def test_starter_renders_once_per_instance(cat, tmp_path, cid):
+    where, _, expected = STARTERS[cid]
+    m = manifest_with(ci("first-one", cid, **ANSWERS[cid]), ci("second", cid, **ANSWERS[cid]), shared=SHARED)
+    out = render(cat, m, tmp_path)
+    assert {p.name for p in (out / where).iterdir()} == {"first-one", "second"}
+    assert {p.name for p in (out / "ml").iterdir()} == {where.split("/")[1]}  # no other component's starter
+    for name in ("first-one", "second"):
+        files = starter_files(out, cid, name)
+        assert set(files) == expected
+        check_starter(files, f"{where}/{name}")
+        settings = settings_of(files)
+        assert settings["INSTANCE"] == name
+        assert name in files["README.md"] and "REPLACE_ME" in files["README.md"]
+        assert f"{where}/{name}" in (out / ROOT / "README.md").read_text(encoding="utf-8")
+    assert (out / ROOT / (cid.split(".")[-1] + ".tf")).is_file()  # the Terraform still comes from _repo
+
+
+def test_components_without_starter_render_no_code(cat, tmp_path):
+    m = manifest_with(*[ci(name_of(cid), cid, **ANSWERS[cid]) for cid in ALL if cid not in STARTERS], shared=SHARED)
+    out = render(cat, m, tmp_path)
+    assert not (out / "ml").exists()
+    assert "Starter code" not in (out / ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_starter_settings_name_what_the_terraform_creates(cat, tmp_path):
+    out = render(cat, full_manifest(), tmp_path)
+    tf = tf_files(out)
+
+    def settings(cid):
+        return settings_of(starter_files(out, cid, name_of(cid)))
+
+    s = settings(TRAIN)
+    assert s["PROJECT_ID"] == "REPLACE_ME" and s["REGION"] == "europe-west4" and s["KMS_KEY"] is None
+    assert s["SERVICE_ACCOUNT"] == "custom-train-train@REPLACE_ME.iam.gserviceaccount.com"
+    assert s["PIPELINE_ROOT"] == "gs://REPLACE_ME-custom-train-pipeline/runs"
+    assert s["TRAINER_IMAGE"] == "europe-west4-docker.pkg.dev/REPLACE_ME/custom-train-images/trainer:latest"
+    for created in ('"custom-train-train"', '"custom-train-pipeline"', '"custom-train-images"'):
+        assert created in tf["custom-training-pipeline.tf"]
+
+    s = settings(BATCH)
+    assert s["SERVICE_ACCOUNT"] == "batch-predic-batch@REPLACE_ME.iam.gserviceaccount.com"
+    assert s["BUCKET"] == "REPLACE_ME-batch-predic-batch" and s["RESULTS_DATASET"] == "batch_batch_predic_results"
+    assert s["REGION"] == "europe-west4" and s["KMS_KEY"] is None
+    assert '"batch-predic-batch"' in tf["batch-prediction.tf"] and '"batch_batch_predic_results"' in tf["batch-prediction.tf"]
+
+    s = settings(EVAL)
+    assert s["DATASET"] == "evaluation_model_evalua" and s["REGION"] == "europe-west4"
+    assert '"evaluation_model_evalua"' in tf["model-evaluation.tf"]
+
+    s = settings(RAG)
+    assert s["SOURCE_BUCKET"] == "REPLACE_ME-rag-corpus-sources" and s["CORPUS_ID"] == "REPLACE_ME"
+    assert s["CORPUS"] == "projects/REPLACE_ME/locations/europe-west4/ragCorpora/REPLACE_ME"
+    assert '"rag-corpus-sources"' in tf["rag-corpus.tf"]
+
+    s = settings(DOCAI)
+    assert s["LOCATION"] == "eu" and s["PROCESSOR_ID"] == "REPLACE_ME"
+    assert (s["INPUT_BUCKET"], s["OUTPUT_BUCKET"]) == ("REPLACE_ME-document-pro-input", "REPLACE_ME-document-pro-output")
+    assert 'join("-", ["document-pro", each.key])' in tf["document-processing.tf"]
+
+
+def test_starter_values_trellis_cannot_know_are_marked_manual(cat, tmp_path):
+    out = render(cat, manifest_with(*[ci(name_of(cid), cid) for cid in ALL]), tmp_path)
+    for cid, (where, _, expected) in STARTERS.items():
+        files = starter_files(out, cid, name_of(cid))
+        assert set(files) == expected
+        check_starter(files, where)
+        for line in files["settings.py"].splitlines():
+            assert bool(re.match(r'[A-Z_]+ = "REPLACE_ME"', line)) == ("# trellis: manual" in line), line
+        settings = settings_of(files)
+        assert settings["PROJECT_ID"] == "REPLACE_ME"
+        assert settings.get("REGION", settings.get("LOCATION")) == "REPLACE_ME"
+
+
+def test_trainer_stub_runs_and_stops_at_register(cat, tmp_path):
+    out = render(cat, manifest_with(ci("p", TRAIN, **ANSWERS[TRAIN]), shared=SHARED), tmp_path)
+    root = out / "ml/pipelines/p"
+
+    def step(*args):
+        return subprocess.run([sys.executable, "-m", "trainer.task", *args], cwd=root, capture_output=True, text=True)
+
+    assert step("prepare", "--dataset", "run/dataset").returncode == 0
+    assert step("train", "--dataset", "run/dataset", "--model", "run/model").returncode == 0
+    assert step("evaluate", "--dataset", "run/dataset", "--model", "run/model", "--metrics", "run/metrics").returncode == 0
+    assert json.loads((root / "run/metrics").read_text(encoding="utf-8")) == {}  # no measure is invented
+    registered = step("register", "--model-uri", "gs://bucket/model", "--metrics", "run/metrics")
+    assert registered.returncode != 0 and "NotImplementedError" in registered.stderr
+
+
+def test_starter_cmek_and_destination_variants(cat, tmp_path):
+    m = manifest_with(
+        ci("p", TRAIN, **ANSWERS[TRAIN]),
+        ci("score", BATCH, **{**ANSWERS[BATCH], "destination": "cloud-storage"}),
+        shared={**SHARED, "security.cmek": "yes"},
+    )
+    out = render(cat, m, tmp_path)
+    assert settings_of(starter_files(out, TRAIN, "p"))["KMS_KEY"] == "REPLACE_ME"
+    batch = settings_of(starter_files(out, BATCH, "score"))
+    assert batch["KMS_KEY"] == "REPLACE_ME" and batch["RESULTS_DATASET"] is None
+
+
+def test_hostile_answers_cannot_break_the_starter_code(cat, tmp_path):
+    m = manifest_with(
+        *[ci(name_of(cid), cid, **{q.id: HOSTILE_CODE for q in cat.get(cid).questions}) for cid in ALL],
+        shared={"ml.region": HOSTILE_CODE, "security.cmek": HOSTILE_CODE, "security.data_residency": HOSTILE_CODE},
+    )
+    out = render(cat, m, tmp_path)
+    for cid, (where, _, expected) in STARTERS.items():
+        files = starter_files(out, cid, name_of(cid))
+        assert set(files) == expected
+        for rel, text in files.items():
+            if rel.endswith(".py"):
+                compile(text, rel, "exec")
+                if rel != "settings.py":  # answers reach code only through the settings module
+                    assert "null_resource" not in text and "7 * 7" not in text, rel
+        settings = settings_of(files)
+        assert set(settings) == set(settings_of(starter_files(render(cat, full_manifest(), tmp_path / cid), cid, name_of(cid))))
+        if cid == DOCAI:
+            assert settings["LOCATION"] == "REPLACE_ME"  # not one of the offered locations
+        else:
+            assert settings["REGION"] == HOSTILE_CODE  # the whole value, as one string
+        assert settings["INSTANCE"] == name_of(cid) and settings["PROJECT_ID"] == "REPLACE_ME"
+        assert "49" not in files["README.md"]  # {{ 7 * 7 }} was not evaluated

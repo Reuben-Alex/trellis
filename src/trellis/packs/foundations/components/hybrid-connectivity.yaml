@@ -8,6 +8,10 @@ signals:
 - Interconnect
 - on-premises connectivity
 - connect to data centre
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/network-connectivity/docs/interconnect/release-notes
 generator: composed
 questions:
 - id: link_type

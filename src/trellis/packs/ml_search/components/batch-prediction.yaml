@@ -1,13 +1,14 @@
 id: ml.batch-prediction
 domain: ml_search
 title: Batch prediction
-description: Scheduled scoring of large datasets with results written back to storage or the warehouse. The scaffold provides the bucket, the results dataset and the service account, not the jobs.
+description: Scheduled scoring of large datasets with results written back to storage or the warehouse. The scaffold provides the bucket, the results dataset and the service account, and a script that submits a job.
 signals:
 - batch prediction
 - batch scoring
 - offline inference
 - bulk scoring
-generator: composed
+generator: template
+template: batch_prediction
 questions:
 - id: volume
   text: How many records per run?
@@ -34,5 +35,5 @@ questions:
   - 'no'
   shared: security.cmek
 manual_steps:
-- Create and schedule the batch prediction jobs so that they run as the batch service account; Terraform creates only the bucket, the results dataset and the service account.
+- Schedule the batch prediction jobs so that they run as the batch service account, starting from the script in ml/batch/<name>/; Terraform creates only the bucket, the results dataset and the service account.
 - Grant the batch service account read access to the input data where it lives.

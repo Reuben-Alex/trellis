@@ -7,6 +7,10 @@ signals:
 - service perimeter
 - data exfiltration protection
 - VPC-SC
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/vpc-service-controls/docs/release-notes
 generator: composed
 questions:
 - id: vpc_sc

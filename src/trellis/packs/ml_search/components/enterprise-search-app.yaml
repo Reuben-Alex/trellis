@@ -8,6 +8,10 @@ signals:
 - document search
 - search application
 - knowledge search
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/generative-ai-app-builder/docs/release-notes
 generator: composed
 questions:
 - id: sources

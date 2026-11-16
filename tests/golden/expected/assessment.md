@@ -18,7 +18,7 @@ Drafted by the model. [assessment-summary]
 | sp | Gemini Enterprise SharePoint Online connector | ge-native | ga (checked 2026-11-10) | R-002 |
 | bq | BigQuery tools (Google-managed MCP) | gcp-mcp | ga (checked 2026-11-10) | R-003 |
 | ge | Gemini Enterprise app | none | ga (checked 2026-11-10) | R-004 |
-| lz | Organization and folder hierarchy | none | — | R-005 |
+| lz | Organization and folder hierarchy | none | ga (checked 2026-11-17) | R-005 |
 | reg | Agent registration in Gemini Enterprise | none | ga (checked 2026-11-10) | R-001, R-004 |
 
 ## Unmapped requirements

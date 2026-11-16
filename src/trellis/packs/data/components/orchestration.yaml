@@ -8,7 +8,12 @@ signals:
 - Cloud Composer
 - pipeline scheduling
 - workflow dependencies
-generator: composed
+stage:
+  value: ga
+  verified_on: '2026-11-17'
+  source_url: https://docs.cloud.google.com/composer/docs/release-notes
+generator: template
+template: airflow_dags
 questions:
 - id: pipeline_count
   text: Roughly how many pipelines need orchestrating?
@@ -35,5 +40,5 @@ questions:
   - medium
   - large
 manual_steps:
-- DAGs are not generated; upload them to the environment's bucket after the first apply.
+- Only an example DAG is generated, in data/dags/<name>/; write the client's DAGs there and upload them to the environment's bucket after the first apply.
 - When CMEK is required, create the key in the environment's region first; it can be configured only when the environment is created.

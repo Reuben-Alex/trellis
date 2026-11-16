@@ -8,12 +8,20 @@
   ("ml.vector-search", "vector-search.tf", "empty Vector Search index, a public index endpoint and a bucket for batch updates"),
   ("ml.document-processing", "document-processing.tf", "Document AI processor with input and output buckets"),
 ] %}
+{% set starters = [
+  ("ml.custom-training-pipeline", "ml/pipelines", "training pipeline skeleton: pipeline definition, trainer image, compile-and-submit script"),
+  ("ml.batch-prediction", "ml/batch", "script that submits a batch prediction job"),
+  ("ml.model-evaluation", "ml/evaluation", "evaluation script skeleton that stores results in the evaluation dataset"),
+  ("ml.rag-corpus", "ml/rag", "script that imports documents from the source bucket into the corpus"),
+  ("ml.document-processing", "ml/documents", "script that sends the input bucket to the processor as a batch"),
+] %}
 {% set cmek = shared.get("security.cmek") == "yes" %}
 # ML and search infrastructure
 
 One Terraform root for the ML and search parts of the {{ manifest.client }} / {{ manifest.engagement }} engagement.
-It contains infrastructure only: no training, pipeline or application code. Modules come from
-Cloud Foundation Fabric v60.0.0; resources Fabric has no module for use the Google provider directly.
+It contains infrastructure only; starter code that uses it, where a component has any, is listed below.
+Modules come from Cloud Foundation Fabric v60.0.0; resources Fabric has no module for use the Google provider
+directly.
 
 ## What is here
 
@@ -25,6 +33,21 @@ Cloud Foundation Fabric v60.0.0; resources Fabric has no module for use the Goog
 | `variables.tf` | | inputs shared by the files above; a component file may declare further inputs of its own |
 | `versions.tf` | | Terraform and provider versions, provider settings |
 
+{% if starters | selectattr(0, "in", manifest.components | map(attribute="catalogue_id") | list) | list %}
+## Starter code
+
+Skeletons to build on, outside this root. Each has a README saying what to change; none contains a model,
+features or business logic.
+
+| Directory | What it is |
+|---|---|
+{% for id, dir, what in starters %}
+{% for c in instances_of(id) %}
+| `{{ dir }}/{{ c.instance_name }}/` | {{ what }} |
+{% endfor %}
+{% endfor %}
+
+{% endif %}
 ## Apply
 
 Apply order across roots: `infra/foundations` first if this repo has it, then this root and `infra/data` in

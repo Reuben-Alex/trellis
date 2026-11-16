@@ -5,6 +5,7 @@ from helpers import D, SRC, ci, manifest_with
 
 from trellis.catalogue import load_catalogue
 from trellis.generators.base import generate_all
+from trellis.generators.template import TemplateGenerator
 from trellis.manifest import add_requirement
 from trellis.rules import load_pack_rules, run_rules
 
@@ -46,7 +47,8 @@ def test_all_builtin_packs_load_with_rules(cat):
 @pytest.mark.parametrize("cid", ALL)
 def test_component_is_templated(cat, cid):
     c = cat.get(cid)
-    assert c.generator == "composed" and c.route == "none"
+    assert c.generator in ("composed", "template") and c.route == "none"
+    assert (c.generator == "template") == (c.template is not None)
     assert len(c.signals) >= 3 and len(c.questions) >= 2 and c.manual_steps
     assert c.description.endswith(".")
 
@@ -81,7 +83,7 @@ def test_one_scaffold_can_span_every_pack(cat, tmp_path):
         ci("search", "ml.enterprise-search-app", sources="intranet", location="eu"),
         shared={"security.cmek": "no", "security.data_residency": "eu"},
     )
-    generate_all(m, cat, tmp_path / "repo", {})
+    generate_all(m, cat, tmp_path / "repo", {"template": TemplateGenerator()})
     repo = tmp_path / "repo"
     for area, component in (("foundations", "org-hierarchy"), ("data", "bigquery-warehouse"), ("ml", "enterprise-search-app")):
         root = repo / "infra" / area
@@ -108,3 +110,25 @@ def test_entry_only_component_still_gets_a_stub(cat, tmp_path):
     generate_all(m, cat, tmp_path / "repo", {})
     stub = (tmp_path / "repo/docs/stubs/flows.md").read_text(encoding="utf-8")
     assert "owner: HR ops" in stub and "No template exists" in stub
+
+
+def test_starter_code_and_infrastructure_come_from_the_same_component(cat, tmp_path):
+    m = manifest_with(
+        ci("models", "data.sql-transformation", git_remote="no"),
+        ci("train", "ml.custom-training-pipeline", use_case="churn"),
+        shared={"security.cmek": "no"},
+    )
+    generate_all(m, cat, tmp_path / "repo", {"template": TemplateGenerator()})
+    repo = tmp_path / "repo"
+    assert (repo / "data/dataform/models/workflow_settings.yaml").is_file()
+    assert (repo / "infra/data/sql-transformation.tf").is_file()
+    assert (repo / "ml/pipelines/train/pipeline.py").is_file()
+    assert (repo / "infra/ml/custom-training-pipeline.tf").is_file()
+
+
+def test_recorded_stages_across_packs_are_well_formed(cat):
+    staged = [c for name in IDS for c in cat.pack(name).components if c.stage is not None]
+    assert len(staged) >= 15
+    for c in staged:
+        assert c.stage.value in ("ga", "preview", "private-preview"), c.id
+        assert c.stage.source_url.startswith("https://"), c.id
