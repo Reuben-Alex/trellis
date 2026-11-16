@@ -1,13 +1,13 @@
 id: ml.vector-search
 domain: ml_search
 title: Vector search index
-description: A vector index for similarity search over embeddings.
+description: A Vector Search index for similarity search over embeddings. The scaffold provides the index, a public index endpoint and a bucket for batch updates; deploying the index is a manual step.
 signals:
 - vector search
 - embeddings
 - similarity search
 - semantic search index
-generator: none
+generator: composed
 questions:
 - id: vector_count
   text: Roughly how many vectors will be indexed?
@@ -15,3 +15,28 @@ questions:
 - id: update_frequency
   text: How often do vectors change?
   type: text
+- id: dimensions
+  text: How many dimensions do the embedding vectors have?
+  type: text
+- id: update_method
+  text: Are vectors updated in batches from Cloud Storage or streamed one by one?
+  type: choice
+  options:
+  - batch
+  - streaming
+- id: region
+  text: Which Google Cloud region will the ML workloads run in?
+  type: text
+  default: europe-west4
+  shared: ml.region
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Deploy the index to the index endpoint with a machine type and replica count sized for the vector count; Terraform creates the index and the endpoint but not the deployment.
+- Review the shard size, distance measure and neighbour count in infra/ml/vector-search.tf against the embedding model before the first apply.
+- Load the first vectors, from the update bucket for batch updates or through the upsert API for streaming updates.

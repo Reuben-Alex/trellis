@@ -7,7 +7,7 @@ signals:
 - service perimeter
 - data exfiltration protection
 - VPC-SC
-generator: none
+generator: composed
 questions:
 - id: vpc_sc
   text: Does the client require VPC Service Controls?
@@ -23,3 +23,7 @@ questions:
   text: Has the client agreed to a dry-run phase before enforcement?
   type: choice
   options: *id001
+manual_steps:
+- "List the project numbers and the services to protect in vpc-service-controls.tf."
+- "If the organization already has an access policy, reference it instead of creating one."
+- "Review the dry-run violation logs and add ingress and egress rules before enforcing the perimeter."

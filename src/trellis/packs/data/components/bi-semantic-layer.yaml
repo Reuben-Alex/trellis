@@ -1,18 +1,49 @@
 id: data.bi-semantic-layer
 domain: data
 title: BI and semantic layer
-description: Governed metrics and dashboards on top of the warehouse.
+description: Governed metrics and dashboards on top of the warehouse, provisioned as a Looker (Google Cloud core) instance.
 signals:
 - dashboards
 - Looker
 - business intelligence
 - semantic layer
 - self-service reporting
-generator: none
+generator: composed
 questions:
 - id: bi_tool
   text: Which BI tool does the client use or want?
   type: text
 - id: user_count
-  text: How many report consumers and authors are expected?
+  text: How many report consumers and authors are expected (a number)?
   type: text
+- id: looker_edition
+  text: Which Looker (Google Cloud core) edition will the client buy?
+  type: choice
+  options:
+  - standard
+  - enterprise
+  - embed
+- id: network
+  text: Must the Looker instance be reachable only over private networking?
+  type: choice
+  options:
+  - public
+  - private
+- id: vpc_sc
+  text: Does the client require VPC Service Controls?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.vpc_sc
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Create an OAuth client for the Looker instance and pass its id and secret as the looker_oauth_client_id and looker_oauth_client_secret variables; never commit them.
+- When CMEK is required, create the key in the instance's region first; it cannot be enabled on an existing instance.
+- If the client uses a BI tool other than Looker, delete infra/data/bi-semantic-layer.tf.

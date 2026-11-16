@@ -1,0 +1,37 @@
+{% set cmek = shared.get("security.cmek") == "yes" %}
+{% set editions = {"standard": "LOOKER_CORE_STANDARD_ANNUAL", "enterprise": "LOOKER_CORE_ENTERPRISE_ANNUAL", "embed": "LOOKER_CORE_EMBED_ANNUAL"} %}
+{% for l in instances_of("data.bi-semantic-layer") %}
+{% set tf = l.instance_name | replace("-", "_") %}
+# Looker (Google Cloud core) instance.
+module "{{ tf }}_looker" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/looker-core?ref=v60.0.0"
+  project_id = var.project_id
+  region     = var.region
+  name       = "{{ l.instance_name }}"
+{% if l.answers.get("looker_edition") in editions %}
+  platform_edition = "{{ editions[l.answers.get("looker_edition")] }}"
+{% else %}
+  # trellis: manual — set platform_edition; without it the module creates a trial instance
+{% endif %}
+  network_config = {
+{% if l.answers.get("network") == "private" %}
+    # Private Service Connect: list the VPCs allowed to reach the instance.
+    psc_config = {
+      allowed_vpcs = []
+    }
+{% else %}
+    public = true
+{% endif %}
+  }
+  oauth_config = {
+    client_id     = var.looker_oauth_client_id
+    client_secret = var.looker_oauth_client_secret
+  }
+{% if cmek %}
+  encryption_config = {
+    kms_key_name = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the instance's region; it cannot be enabled later
+  }
+{% endif %}
+}
+
+{% endfor %}

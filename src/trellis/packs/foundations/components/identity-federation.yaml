@@ -8,7 +8,7 @@ signals:
 - Entra ID
 - Active Directory
 - group-based access
-generator: none
+generator: composed
 questions:
 - id: idp
   text: Which identity provider does the client's workforce sign in with?
@@ -27,3 +27,6 @@ questions:
 - id: admin_model
   text: Who administers access day to day?
   type: text
+manual_steps:
+- "Register Google Cloud as an application in the client's identity provider and enter its metadata or issuer details in identity-federation.tf."
+- "Grant IAM roles to the federated groups (principalSet identifiers); the template creates the pool and provider only."

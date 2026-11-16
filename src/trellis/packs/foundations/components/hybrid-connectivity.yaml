@@ -8,7 +8,7 @@ signals:
 - Interconnect
 - on-premises connectivity
 - connect to data centre
-generator: none
+generator: composed
 questions:
 - id: link_type
   text: Which kind of link is required?
@@ -23,3 +23,16 @@ questions:
 - id: bandwidth
   text: What bandwidth and availability are required?
   type: text
+- id: interconnect_type
+  text: If the link is an Interconnect, is it Dedicated (the client's equipment in a Google colocation facility) or Partner (through a service provider)?
+  type: choice
+  options:
+  - dedicated
+  - partner
+- id: bandwidth_gbps
+  text: What peak bandwidth is needed, in Gbps (a number)?
+  type: text
+manual_steps:
+- "Agree peer IP addresses, ASNs and BGP session ranges with the client's network team and enter them in hybrid-connectivity.tf."
+- "For Dedicated Interconnect, order the connection and send the LOA-CFA to the colocation vendor before applying; for Partner Interconnect, give the pairing key to the service provider after applying."
+- "Configure the client's side of the VPN or the Interconnect; Terraform manages the Google Cloud side only."

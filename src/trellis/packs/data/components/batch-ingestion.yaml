@@ -8,7 +8,7 @@ signals:
 - file transfer
 - nightly load
 - data migration
-generator: none
+generator: composed
 questions:
 - id: sources
   text: Which sources are loaded in batch?
@@ -19,3 +19,25 @@ questions:
 - id: formats
   text: Which file or export formats are involved?
   type: text
+- id: schedule
+  text: What is the shortest interval between loads that the client needs?
+  type: choice
+  options:
+  - under-15-minutes
+  - every-15-minutes
+  - hourly
+  - daily
+  - weekly
+- id: file_format
+  text: Which file format lands in Cloud Storage?
+  type: choice
+  options:
+  - csv
+  - json
+  - avro
+  - parquet
+  - orc
+manual_steps:
+- Set the destination table and, if it is not daily, the schedule of each transfer in infra/data/batch-ingestion.tf (search for REPLACE_ME).
+- Review the roles granted to the transfer service account against the client's least-privilege policy.
+- SaaS and warehouse-to-warehouse transfers are not generated; add one google_bigquery_data_transfer_config per source by hand.

@@ -8,7 +8,7 @@ signals:
 - Pub/Sub
 - Dataflow
 - event-driven pipeline
-generator: none
+generator: composed
 questions:
 - id: event_sources
   text: What produces the events?
@@ -19,3 +19,15 @@ questions:
 - id: latency
   text: How fresh must results be?
   type: text
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency
+manual_steps:
+- The Dataflow job itself is not generated; deploy it with the worker service account and staging bucket created in infra/data/stream-processing.tf.
+- When data residency is required, check that the region in the topic's message storage policy is the one the client agreed to.

@@ -1,14 +1,14 @@
 id: ml.custom-training-pipeline
 domain: ml_search
 title: Custom model training pipeline
-description: A repeatable pipeline that prepares data, trains, evaluates and registers a custom model.
+description: A repeatable pipeline that prepares data, trains, evaluates and registers a custom model. The scaffold provides its bucket, image repository and service account, not the pipeline code.
 signals:
 - model training
 - ML pipeline
 - MLOps
 - custom model
 - retraining
-generator: none
+generator: composed
 questions:
 - id: use_case
   text: What does the model predict or generate?
@@ -19,3 +19,19 @@ questions:
 - id: retrain_frequency
   text: How often must the model be retrained?
   type: text
+- id: region
+  text: Which Google Cloud region will the ML workloads run in?
+  type: text
+  default: europe-west4
+  shared: ml.region
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Write the training pipeline and its container image; Terraform creates only the pipeline bucket, the image repository and the pipeline service account.
+- Grant the people or the CI identity that submit pipeline runs the Service Account User role on the pipeline service account.
+- Grant the pipeline service account read access to the training data where it lives.

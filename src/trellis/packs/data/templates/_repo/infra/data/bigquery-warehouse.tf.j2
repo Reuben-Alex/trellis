@@ -1,0 +1,20 @@
+{% macro hcl(v) %}{{ v | tojson | replace("${", "$${") | replace("%{", "%%{") }}{% endmacro %}
+{% for wh in instances_of("data.bigquery-warehouse") %}
+{% set tf = wh.instance_name | replace("-", "_") %}
+# Raw, curated and serving datasets of one warehouse.
+module "{{ tf }}_datasets" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/bigquery-dataset?ref=v60.0.0"
+  for_each   = toset(["raw", "curated", "serving"])
+  project_id = var.project_id
+  id         = "{{ tf }}_${each.key}"
+{% if wh.answers.get("location", "").strip() %}
+  location   = {{ hcl(wh.answers.get("location").strip()) }}
+{% else %}
+  location   = "REPLACE_ME" # trellis: manual — BigQuery location (for example EU, US or europe-west1); it cannot be changed later
+{% endif %}
+{% if shared.get("security.cmek") == "yes" %}
+  encryption_key = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the location that matches the datasets
+{% endif %}
+}
+
+{% endfor %}

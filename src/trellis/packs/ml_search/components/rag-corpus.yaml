@@ -1,13 +1,13 @@
 id: ml.rag-corpus
 domain: ml_search
 title: RAG corpus
-description: A managed retrieval corpus that grounds model answers in the client's documents, without an agent.
+description: A managed RAG Engine corpus that grounds model answers in the client's documents, without an agent. The scaffold provides the corpus and a bucket for source documents.
 signals:
 - retrieval augmented generation
 - RAG
 - ground answers in documents
 - document question answering
-generator: none
+generator: composed
 questions:
 - id: sources
   text: Which document sources feed the corpus?
@@ -24,3 +24,18 @@ questions:
   - eu
   - in-country
   shared: security.data_residency
+- id: region
+  text: Which Google Cloud region will the ML workloads run in?
+  type: text
+  default: europe-west4
+  shared: ml.region
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Import the source documents into the corpus (console, API or SDK) after copying them to the source bucket; Terraform creates only the empty corpus and the bucket.
+- Check the RAG Engine launch stage and allowlist requirement for the chosen region before the first apply.

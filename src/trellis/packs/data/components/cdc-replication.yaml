@@ -8,7 +8,7 @@ signals:
 - database replication
 - Datastream
 - near real-time replication
-generator: none
+generator: composed
 questions:
 - id: source_database
   text: Which database engine and version is the source?
@@ -22,3 +22,20 @@ questions:
   options:
   - 'yes'
   - 'no'
+- id: source_engine
+  text: Which engine family is the source database?
+  type: choice
+  options:
+  - mysql
+  - postgresql
+  - oracle
+  - sql-server
+  - mongodb
+  - spanner
+  - other
+manual_steps:
+- Store the replication user's password in Secret Manager and put the secret version name in infra/data/cdc-replication.tf.
+- Supply the source host, database and (for private connectivity) the VPC and a free IP range in infra/data/cdc-replication.tf (search for REPLACE_ME).
+- Prepare the source database for change data capture (replication user, binary logging, publication or supplemental logging, depending on the engine).
+- The stream is created in the NOT_STARTED state; start it once the source is reachable.
+- For MongoDB, Spanner and other sources only the BigQuery destination profile is generated; write the source profile and stream by hand.

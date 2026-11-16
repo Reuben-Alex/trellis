@@ -1,0 +1,50 @@
+{% set cmek = shared.get("security.cmek") == "yes" %}
+{% for t in instances_of("data.sql-transformation") %}
+{% set tf = t.instance_name | replace("-", "_") %}
+{% set git_remote = t.answers.get("git_remote") == "yes" %}
+# Dataform repository and the service account its workflows run as.
+module "{{ tf }}_dataform_sa" {
+  source       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/iam-service-account?ref=v60.0.0"
+  project_id   = var.project_id
+  name         = "{{ t.instance_name }}-dataform"
+  display_name = "Dataform workflows for {{ t.instance_name }}."
+  iam_project_roles = {
+    (var.project_id) = ["roles/bigquery.dataEditor", "roles/bigquery.jobUser"]
+  }
+}
+
+{% if cmek %}
+# The Fabric dataform-repository module has no CMEK input, so the resource is declared directly.
+resource "google_dataform_repository" "{{ tf }}" {
+  project         = var.project_id
+  region          = var.region
+  name            = "{{ t.instance_name }}"
+  service_account = module.{{ tf }}_dataform_sa.email
+  kms_key_name    = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the repository's region; it cannot be changed later
+{% if git_remote %}
+
+  git_remote_settings {
+    url                                 = "REPLACE_ME" # trellis: manual — HTTPS URL of the Git repository
+    default_branch                      = "main"
+    authentication_token_secret_version = "REPLACE_ME" # trellis: manual — Secret Manager secret version that holds the Git access token
+  }
+{% endif %}
+}
+{% else %}
+module "{{ tf }}_dataform" {
+  source          = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dataform-repository?ref=v60.0.0"
+  project_id      = var.project_id
+  region          = var.region
+  name            = "{{ t.instance_name }}"
+  service_account = module.{{ tf }}_dataform_sa.email
+{% if git_remote %}
+  remote_repository_settings = {
+    url            = "REPLACE_ME" # trellis: manual — HTTPS URL of the Git repository
+    branch         = "main"
+    secret_version = "REPLACE_ME" # trellis: manual — Secret Manager secret version that holds the Git access token
+  }
+{% endif %}
+}
+{% endif %}
+
+{% endfor %}

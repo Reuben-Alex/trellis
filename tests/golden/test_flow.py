@@ -165,7 +165,8 @@ def test_sow_to_scaffold_to_update(tmp_path, stub_agents_cli):
     risks = fired(s)
     assert risks["agentic.m365-ingestion-needs-entra-wif"] == ["sp"]
     assert risks["agentic.region-mismatch"] == ["reg"]
-    assert risks["core.no-template"] == ["lz"]
+    assert risks["foundations.organization-prerequisite"] == ["lz"]
+    assert "core.no-template" not in risks
     assert "core.unmapped-requirement" not in risks
 
     # 3. Scaffolding is refused while blockers stand.
@@ -188,7 +189,7 @@ def test_sow_to_scaffold_to_update(tmp_path, stub_agents_cli):
     tools = (repo / "agents/helpdesk/app/trellis_tools.py").read_text(encoding="utf-8")
     assert "bigquery.googleapis.com/mcp" in tools and "atlassian" not in tools
     assert "Drafted by the model. [architecture-overview]" in (repo / "docs/architecture.md").read_text(encoding="utf-8")
-    assert "lz" in s.io.shown[-1] and "Model Armor" in s.io.shown[-1]
+    assert "Model Armor" in s.io.shown[-1] and "lz:" in s.io.shown[-1]
 
     # 6. A later document adds Jira; the existing scaffold is updated, not rebuilt.
     clock["today"] = D2

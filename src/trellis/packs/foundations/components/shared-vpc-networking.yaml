@@ -8,7 +8,7 @@ signals:
 - subnets
 - firewall rules
 - private Google access
-generator: none
+generator: composed
 questions:
 - id: regions
   text: Which regions must the network cover?
@@ -22,3 +22,7 @@ questions:
 - id: ip_ranges
   text: Which IP ranges has the client allocated for Google Cloud?
   type: text
+manual_steps:
+- "Enter the CIDR range the client allocated for each region in shared-vpc-networking.tf."
+- "Attach the service projects to the host project once they exist."
+- "Review the firewall baseline; it allows traffic between the subnets only."

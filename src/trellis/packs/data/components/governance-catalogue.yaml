@@ -9,12 +9,12 @@ signals:
 - data classification
 - Dataplex
 - PII controls
-generator: none
+generator: composed
 questions:
 - id: sensitive_data
   text: Does the platform hold personal or otherwise regulated data?
   type: choice
-  options: &id001
+  options:
   - 'yes'
   - 'no'
 - id: stewardship
@@ -23,5 +23,11 @@ questions:
 - id: cmek
   text: Does the client require customer-managed encryption keys (CMEK)?
   type: choice
-  options: *id001
+  options:
+  - 'yes'
+  - 'no'
   shared: security.cmek
+manual_steps:
+- Attach the generated policy tags to the sensitive columns and grant read access on each tag to the groups allowed to see those columns.
+- The policy tag taxonomy must be in the same location as the tables it protects; check its location in infra/data/governance-catalogue.tf.
+- Attach the data-stewardship aspect to catalogue entries to record each data set's owner.

@@ -8,7 +8,7 @@ signals:
 - guardrails
 - Security Command Center
 - compliance controls
-generator: none
+generator: composed
 questions:
 - id: frameworks
   text: Which compliance frameworks apply (for example ISO 27001, PCI DSS)?
@@ -30,3 +30,6 @@ questions:
   - eu
   - in-country
   shared: security.data_residency
+manual_steps:
+- "Review every organization policy in org-policies-security-baseline.tf with the client; policies apply to new resources and can stop existing deployment practices."
+- "Activate Security Command Center in the console; it is not managed by this template."

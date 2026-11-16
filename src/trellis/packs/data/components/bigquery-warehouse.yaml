@@ -8,10 +8,10 @@ signals:
 - analytics platform
 - data lakehouse
 - single source of truth
-generator: none
+generator: composed
 questions:
 - id: location
-  text: Which BigQuery location will hold the data?
+  text: Which BigQuery location will hold the data (for example EU, US or europe-west1)?
   type: text
 - id: source_systems
   text: Which source systems feed the warehouse?
@@ -28,3 +28,13 @@ questions:
   - eu
   - in-country
   shared: security.data_residency
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Confirm the BigQuery location before the first apply; a dataset's location cannot be changed after it is created.
+- When CMEK is required, create the Cloud KMS key in the location that matches the datasets (key ring location us for the US multi-region, europe for the EU multi-region).

@@ -7,7 +7,7 @@ signals:
 - organization setup
 - folder structure
 - resource hierarchy
-generator: none
+generator: composed
 questions:
 - id: existing_org
   text: Does the client already have a Google Cloud organization?
@@ -22,3 +22,6 @@ questions:
 - id: business_units
   text: How many business units or teams need their own folder?
   type: text
+manual_steps:
+- "Confirm the organization exists (it needs a Google Workspace or Cloud Identity account with a verified domain) and put its numeric id in organization_id."
+- "Agree the folder layout with the client before the first apply; the template creates one folder per environment."

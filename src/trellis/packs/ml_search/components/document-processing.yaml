@@ -1,14 +1,18 @@
 id: ml.document-processing
 domain: ml_search
 title: Document processing
-description: Extraction of structured data from documents with Document AI.
+description: Extraction of structured data from documents with Document AI. The scaffold provides one processor and its input and output buckets.
 signals:
 - document processing
 - Document AI
 - OCR
 - invoice extraction
 - form parsing
-generator: none
+stage:
+  value: ga
+  verified_on: '2026-11-16'
+  source_url: https://docs.cloud.google.com/document-ai/docs/processors-list
+generator: composed
 questions:
 - id: document_types
   text: Which document types are processed?
@@ -22,3 +26,48 @@ questions:
   options:
   - 'yes'
   - 'no'
+- id: processor_type
+  text: Which Document AI processor fits the documents?
+  type: choice
+  options:
+  - ocr
+  - form-parser
+  - layout-parser
+  - custom-extractor
+  - custom-classifier
+  - custom-splitter
+  - invoice-parser
+  - expense-parser
+- id: location
+  text: Which Document AI location will store and process the documents?
+  type: choice
+  options:
+  - us
+  - eu
+  - asia-south1
+  - asia-southeast1
+  - australia-southeast1
+  - europe-west2
+  - europe-west3
+  - europe-west4
+  - northamerica-northeast1
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency
+manual_steps:
+- Train or configure the processor version where the processor type needs it (custom extractor, classifier and splitter), and set the default version.
+- Build the step that sends documents from the input bucket to the processor and writes results to the output bucket; Terraform creates only the processor and the buckets.
+- If human review is required, design a review step outside Document AI; its Human-in-the-Loop feature is deprecated.

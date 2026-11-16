@@ -1,0 +1,67 @@
+{% macro hcl(v) %}{{ v | tojson | replace("${", "$${") | replace("%{", "%%{") }}{% endmacro %}
+{% set warehouses = instances_of("data.bigquery-warehouse") %}
+{% set wh_location = warehouses[0].answers.get("location", "").strip() if warehouses else "" %}
+{% set cmek = shared.get("security.cmek") == "yes" %}
+{% for b in instances_of("data.batch-ingestion") %}
+{% set tf = b.instance_name | replace("-", "_") %}
+{% set schedule = b.answers.get("schedule", "") %}
+{% set file_format = b.answers.get("file_format") if b.answers.get("file_format") in ("csv", "json", "avro", "parquet", "orc") else "csv" %}
+# Landing bucket, transfer service account and a Cloud Storage to BigQuery transfer.
+module "{{ tf }}_landing" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v60.0.0"
+  project_id = var.project_id
+  prefix     = var.project_id
+  name       = "{{ b.instance_name }}-landing"
+  location   = var.region
+  versioning = true
+{% if cmek %}
+  encryption_key = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the bucket's region
+{% endif %}
+  iam = {
+    "roles/storage.objectViewer" = [module.{{ tf }}_transfer_sa.iam_email]
+  }
+}
+
+module "{{ tf }}_transfer_sa" {
+  source       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/iam-service-account?ref=v60.0.0"
+  project_id   = var.project_id
+  name         = "{{ b.instance_name }}-transfer"
+  display_name = "BigQuery Data Transfer Service runs for {{ b.instance_name }}."
+  iam_project_roles = {
+    (var.project_id) = ["roles/bigquery.dataEditor", "roles/bigquery.jobUser"]
+  }
+}
+
+resource "google_bigquery_data_transfer_config" "{{ tf }}" {
+  project        = var.project_id
+  display_name   = "{{ b.instance_name }}"
+  data_source_id = "google_cloud_storage"
+{% if wh_location %}
+  location       = {{ hcl(wh_location) }}
+{% else %}
+  location       = "REPLACE_ME" # trellis: manual — location of the destination dataset
+{% endif %}
+{% if warehouses %}
+  destination_dataset_id = module.{{ warehouses[0].instance_name | replace("-", "_") }}_datasets["raw"].dataset_id
+{% else %}
+  destination_dataset_id = "REPLACE_ME" # trellis: manual — id of the BigQuery dataset that receives the files
+{% endif %}
+{% if schedule in ("", "daily") %}
+  schedule             = "every 24 hours"
+{% else %}
+  schedule             = "REPLACE_ME" # trellis: manual — custom schedule for this load; the minimum interval is 15 minutes
+{% endif %}
+  service_account_name = module.{{ tf }}_transfer_sa.email
+  params = {
+    data_path_template              = "gs://${module.{{ tf }}_landing.name}/*"
+    destination_table_name_template = "REPLACE_ME" # trellis: manual — destination table name
+    file_format                     = "{{ file_format | upper }}"
+  }
+{% if cmek %}
+  encryption_configuration {
+    kms_key_name = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the destination dataset's location
+  }
+{% endif %}
+}
+
+{% endfor %}

@@ -8,7 +8,7 @@ Drafted by the model. [assessment-summary]
 
 | Severity | Rule | Finding | Evidence | Source | Acknowledged |
 |---|---|---|---|---|---|
-| info | core.no-template | Organization and folder hierarchy has no template yet; the scaffold will contain a stub. | lz |  | no |
+| high | foundations.organization-prerequisite | An organization resource is only available to Google Workspace and Cloud Identity customers and is tied to one domain; the client must create that account and verify its domain before any landing-zone work can start. | lz | https://docs.cloud.google.com/resource-manager/docs/creating-managing-organization | no |
 
 ## Proposed components
 

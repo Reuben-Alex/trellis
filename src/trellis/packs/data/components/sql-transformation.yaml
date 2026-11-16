@@ -8,7 +8,7 @@ signals:
 - dbt
 - data modelling
 - ELT
-generator: none
+generator: composed
 questions:
 - id: existing_models
   text: Are there existing transformations to migrate?
@@ -19,3 +19,19 @@ questions:
 - id: modelling_approach
   text: Which modelling approach does the client expect (for example star schema, data vault)?
   type: text
+- id: git_remote
+  text: Will the Dataform repository be linked to an external Git repository?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- When linking an external Git repository, store the access token in Secret Manager and put the repository URL and secret version name in infra/data/sql-transformation.tf.
+- When CMEK is required, create the key in the repository's region first; Dataform applies CMEK only when the repository is created and the key cannot be changed or removed afterwards.

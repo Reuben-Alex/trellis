@@ -1,0 +1,55 @@
+{% macro hcl(v) %}{{ v | tojson | replace("${", "$${") | replace("%{", "%%{") }}{% endmacro %}
+{% set warehouses = instances_of("data.bigquery-warehouse") %}
+{% set wh_location = warehouses[0].answers.get("location", "").strip() if warehouses else "" %}
+{% for g in instances_of("data.governance-catalogue") %}
+{% set tf = g.instance_name | replace("-", "_") %}
+# Catalogue aspect type that records who owns a data set.
+module "{{ tf }}_aspect_types" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dataplex-aspect-types?ref=v60.0.0"
+  project_id = var.project_id
+  aspect_types = {
+    "{{ g.instance_name }}-data-stewardship" = {
+      display_name = "Data stewardship"
+      metadata_template = jsonencode({
+        name = "data-stewardship"
+        type = "record"
+        recordFields = [
+          {
+            name        = "owner"
+            type        = "string"
+            index       = 1
+            annotations = { displayName = "Owner", description = "Person or group that owns the definition of this data." }
+            constraints = { required = true }
+          },
+          {
+            name        = "steward"
+            type        = "string"
+            index       = 2
+            annotations = { displayName = "Steward", description = "Person or group that decides who may access this data." }
+            constraints = {}
+          },
+        ]
+      })
+    }
+  }
+}
+
+{% if g.answers.get("sensitive_data") == "yes" %}
+# Policy tags for column-level access control on sensitive columns.
+module "{{ tf }}_policy_tags" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/data-catalog-policy-tag?ref=v60.0.0"
+  project_id = var.project_id
+  name       = "{{ g.instance_name }}-sensitivity"
+{% if wh_location %}
+  location   = {{ hcl(wh_location | lower) }}
+{% else %}
+  location   = "REPLACE_ME" # trellis: manual — same location as the BigQuery tables the tags protect (for example eu, us or europe-west1)
+{% endif %}
+  tags = {
+    personal     = {}
+    confidential = {}
+  }
+}
+
+{% endif %}
+{% endfor %}

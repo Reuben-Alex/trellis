@@ -1,14 +1,14 @@
 id: ml.model-evaluation
 domain: ml_search
 title: Model evaluation and monitoring
-description: Evaluation datasets, quality metrics and drift monitoring for models and generative applications.
+description: Evaluation datasets, quality metrics and drift monitoring for models and generative applications. The scaffold provides a BigQuery dataset for evaluation data and results.
 signals:
 - model evaluation
 - model monitoring
 - drift detection
 - quality metrics
 - gen AI evaluation
-generator: none
+generator: composed
 questions:
 - id: metrics
   text: Which quality measures matter to the client?
@@ -19,3 +19,18 @@ questions:
   options:
   - 'yes'
   - 'no'
+- id: region
+  text: Which Google Cloud region will the ML workloads run in?
+  type: text
+  default: europe-west4
+  shared: ml.region
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Load the labelled evaluation dataset into the evaluation BigQuery dataset, or build one with the client if none exists.
+- Configure evaluation runs and model monitoring by hand or in the pipeline; Terraform creates only the dataset that stores evaluation data and results.

@@ -8,7 +8,7 @@ signals:
 - Cloud Composer
 - pipeline scheduling
 - workflow dependencies
-generator: none
+generator: composed
 questions:
 - id: pipeline_count
   text: Roughly how many pipelines need orchestrating?
@@ -19,3 +19,21 @@ questions:
   options:
   - 'yes'
   - 'no'
+- id: airflow_version
+  text: Which Airflow major version do the client's existing DAGs target?
+  type: choice
+  options:
+  - none
+  - '1'
+  - '2'
+  - '3'
+- id: environment_size
+  text: Which environment size fits the expected number of DAGs?
+  type: choice
+  options:
+  - small
+  - medium
+  - large
+manual_steps:
+- DAGs are not generated; upload them to the environment's bucket after the first apply.
+- When CMEK is required, create the key in the environment's region first; it can be configured only when the environment is created.

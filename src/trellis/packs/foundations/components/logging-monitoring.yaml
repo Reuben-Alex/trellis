@@ -8,7 +8,7 @@ signals:
 - monitoring
 - alerting
 - log retention
-generator: none
+generator: composed
 questions:
 - id: retention
   text: How long must logs be retained?
@@ -22,3 +22,17 @@ questions:
 - id: on_call
   text: Who receives alerts?
   type: text
+- id: retention_days
+  text: How many days must the central log bucket retain logs (1 to 3650)?
+  type: text
+  default: '30'
+- id: log_bucket_location
+  text: Should the central log bucket be regional or global?
+  type: choice
+  options:
+  - regional
+  - global
+manual_steps:
+- "Enter the on-call email address in logging-monitoring.tf and create alerting policies for it."
+- "If CMEK is required, create the Cloud KMS key in the bucket's region and grant the Logging service account access before the first apply."
+- "If logs go to an external SIEM, add the subscription it reads from and give the SIEM access."

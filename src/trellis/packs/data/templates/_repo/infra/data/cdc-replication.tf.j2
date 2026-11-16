@@ -1,0 +1,108 @@
+{% macro hcl(v) %}{{ v | tojson | replace("${", "$${") | replace("%{", "%%{") }}{% endmacro %}
+{% set warehouses = instances_of("data.bigquery-warehouse") %}
+{% set wh_location = warehouses[0].answers.get("location", "").strip() if warehouses else "" %}
+{% set profiles = {"mysql": "mysql_profile", "postgresql": "postgresql_profile", "oracle": "oracle_profile", "sql-server": "sql_server_profile"} %}
+{% for c in instances_of("data.cdc-replication") %}
+{% set tf = c.instance_name | replace("-", "_") %}
+{% set engine = c.answers.get("source_engine", "") %}
+{% set private = c.answers.get("private_connectivity") == "yes" %}
+# Datastream replication into BigQuery.
+resource "google_datastream_connection_profile" "{{ tf }}_destination" {
+  project               = var.project_id
+  location              = var.region
+  connection_profile_id = "{{ c.instance_name }}-bigquery"
+  display_name          = "{{ c.instance_name }} BigQuery destination"
+
+  bigquery_profile {}
+}
+
+{% if engine in profiles %}
+{% if private %}
+resource "google_datastream_private_connection" "{{ tf }}" {
+  project               = var.project_id
+  location              = var.region
+  private_connection_id = "{{ c.instance_name }}"
+  display_name          = "{{ c.instance_name }} private connection"
+
+  vpc_peering_config {
+    vpc    = "REPLACE_ME" # trellis: manual — self link of the VPC that reaches the source database
+    subnet = "REPLACE_ME" # trellis: manual — free IP range for Datastream, in CIDR notation
+  }
+}
+
+{% endif %}
+resource "google_datastream_connection_profile" "{{ tf }}_source" {
+  project               = var.project_id
+  location              = var.region
+  connection_profile_id = "{{ c.instance_name }}-source"
+  display_name          = "{{ c.instance_name }} source"
+
+  {{ profiles[engine] }} {
+    hostname                       = "REPLACE_ME" # trellis: manual — host name or IP address of the source database
+    username                       = "REPLACE_ME" # trellis: manual — replication user
+    secret_manager_stored_password = "REPLACE_ME" # trellis: manual — Secret Manager secret version that holds the password
+{% if engine in ("postgresql", "sql-server") %}
+    database                       = "REPLACE_ME" # trellis: manual — source database name
+{% elif engine == "oracle" %}
+    database_service               = "REPLACE_ME" # trellis: manual — Oracle service name
+{% endif %}
+  }
+{% if private %}
+
+  private_connectivity {
+    private_connection = google_datastream_private_connection.{{ tf }}.id
+  }
+{% endif %}
+}
+
+resource "google_datastream_stream" "{{ tf }}" {
+  project       = var.project_id
+  location      = var.region
+  stream_id     = "{{ c.instance_name }}"
+  display_name  = "{{ c.instance_name }}"
+  desired_state = "NOT_STARTED"
+
+  source_config {
+    source_connection_profile = google_datastream_connection_profile.{{ tf }}_source.id
+
+{% if engine == "mysql" %}
+    mysql_source_config {}
+{% elif engine == "postgresql" %}
+    postgresql_source_config {
+      publication      = "REPLACE_ME" # trellis: manual — publication created on the source for Datastream
+      replication_slot = "REPLACE_ME" # trellis: manual — replication slot created on the source for Datastream
+    }
+{% elif engine == "oracle" %}
+    oracle_source_config {}
+{% else %}
+    sql_server_source_config {
+      transaction_logs {}
+    }
+{% endif %}
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.{{ tf }}_destination.id
+
+    bigquery_destination_config {
+      source_hierarchy_datasets {
+        dataset_template {
+{% if wh_location %}
+          location = {{ hcl(wh_location) }}
+{% else %}
+          location = "REPLACE_ME" # trellis: manual — BigQuery location for the replicated datasets
+{% endif %}
+        }
+      }
+    }
+  }
+
+  backfill_all {}
+}
+
+{% else %}
+# trellis: manual — no source profile or stream is generated for this source engine; add
+# google_datastream_connection_profile and google_datastream_stream resources for it by hand.
+
+{% endif %}
+{% endfor %}

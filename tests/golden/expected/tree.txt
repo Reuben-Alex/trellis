@@ -10,9 +10,12 @@ agents/helpdesk/app/trellis_tools.py
 agents/helpdesk/pyproject.toml
 docs/architecture.md
 docs/assumptions.md
-docs/stubs/lz.md
 docs/traceability.md
 infra/README.md
+infra/foundations/README.md
+infra/foundations/org-hierarchy.tf
+infra/foundations/variables.tf
+infra/foundations/versions.tf
 infra/ge-agent-platform/1-apps/trellis.auto.tfvars
 infra/ge-agent-platform/LICENSE
 infra/ge-agent-platform/VENDORED.md

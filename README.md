@@ -11,7 +11,7 @@ When later documents change the picture, it updates that repo without discarding
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational)
 ![Status](https://img.shields.io/badge/status-alpha-orange)
-![Tests](https://img.shields.io/badge/tests-254%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-336%20passing-brightgreen)
 
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
@@ -127,7 +127,10 @@ flowchart LR
 ```text
 agents/<name>/              ADK agent created by agents-cli, wired to its tools in app/trellis_tools.py
 connectors/<name>/          MCP Toolbox configuration for a client database
-infra/                      Google's Gemini Enterprise blueprint (unmodified, pinned) + generated variables
+infra/ge-agent-platform/    Google's Gemini Enterprise blueprint (unmodified, pinned) + generated variables
+infra/foundations/          Landing zone Terraform, one file per component in the engagement
+infra/data/                 Data platform Terraform
+infra/ml/                   ML and search Terraform
 scripts/register_agents.sh  Registers deployed agents in Gemini Enterprise
 .github/workflows/          Pull request checks and on-demand deployment
 docs/architecture.md        Components, decisions, manual steps
@@ -179,12 +182,19 @@ SOW contents are sent only to Gemini in the project you configure.
 | Pack | Coverage |
 |---|---|
 | `agentic` | ADK agents on Agent Runtime and Cloud Run, Gemini Enterprise apps, native connectors, MCP tools. Full scaffolding for 15 components, assessment for 11 more, 11 feasibility rules. |
-| `foundations` | Landing zone, networking, identity, security baseline. Assessment only. |
-| `data` | BigQuery warehouse, ingestion, transformation, governance. Assessment only. |
-| `ml_search` | Training and serving pipelines, RAG and search without an agent, document processing. Assessment only. |
+| `foundations` | Folders, projects, Shared VPC, VPN or Interconnect, workforce identity federation, organization policies, VPC Service Controls, central logging, CI/CD baseline. Terraform for all 9 components, 8 feasibility rules. |
+| `data` | BigQuery warehouse, batch ingestion, Datastream replication, Pub/Sub streaming, Dataform, managed Airflow, governance, Looker. Terraform for all 8 components, 8 feasibility rules. |
+| `ml_search` | Training pipeline infrastructure, online serving, batch prediction, evaluation, RAG corpus, search app, vector search, Document AI. Terraform for all 8 components, 8 feasibility rules. |
 
-Assessment-only packs drive the interview and appear in the assessment; the scaffold contains a stub for
-each of their components, and traceability marks those requirements "identified, not scaffolded".
+The `foundations`, `data` and `ml_search` packs generate infrastructure only: Terraform built on
+[Cloud Foundation Fabric](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric) modules pinned to
+`v60.0.0`, with one file per component under `infra/foundations/`, `infra/data/` and `infra/ml/`. They do
+not generate pipeline, SQL or training code. Each root is independent and validates on its own; apply
+foundations first.
+
+A component with no template (11 in the agentic pack) still drives the interview and appears in the
+assessment; the scaffold contains a stub for it, and traceability marks its requirements
+"identified, not scaffolded".
 
 **Integration route preference.** When several components could satisfy a requirement, Trellis offers
 them in this order and records your choice as a decision:
@@ -294,8 +304,9 @@ Trellis is alpha. What has and has not been exercised:
 
 | Area | State |
 |---|---|
-| Core flow (ingest, assess, scaffold, update) | Covered by 254 automated tests with a fake model |
-| agents-cli generation, generated agent import, generated Terraform | Verified against the real tools |
+| Core flow (ingest, assess, scaffold, update) | Covered by 336 automated tests with a fake model |
+| agents-cli generation, generated agent import | Verified against the real tools |
+| Generated Terraform for all four packs | Passes real `terraform validate`; never planned or applied against a live project |
 | Gemini calls | Tested against a stub client only; not yet run against the live API |
 | Deploying, registering an agent in Gemini Enterprise, CMEK through Terraform | Not yet run against a live Google Cloud project |
 | macOS and Linux | Not yet run; developed and tested on Windows |
@@ -307,12 +318,16 @@ Also worth knowing:
 - The `data_source` values for the Drive, Jira and ServiceNow connectors are unconfirmed and marked for
   manual checking in the generated variables file.
 - Tool authentication (OAuth for vendor MCP servers) and the Model Armor check are generated as marked stubs.
+- In the foundations, data and ML Terraform, IAM role choices, baseline organization policies and firewall
+  defaults are starting points to review, and some placeholders pass `validate` but must be replaced before
+  `plan`.
+- Rules for the foundations, data and ML packs were checked against Google's documentation on 2026-11-16.
 - On Windows, Terraform needs `git config --global core.longpaths true`.
 
 ## Roadmap
 
-- Templates for the `foundations`, `data` and `ml_search` packs
-- Feasibility rules for those packs, each with a verified source
+- Starter code for the data and ML packs (Dataform projects, DAGs, training pipeline skeletons)
+- Launch-stage data for the foundations, data and ML components
 - Git hosts other than GitHub
 - Refreshing catalogue stage data from Google's documentation
 

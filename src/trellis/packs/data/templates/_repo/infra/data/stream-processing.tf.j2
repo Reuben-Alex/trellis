@@ -1,0 +1,50 @@
+{% set cmek = shared.get("security.cmek") == "yes" %}
+{% set residency = shared.get("security.data_residency", "none") != "none" %}
+{% for s in instances_of("data.stream-processing") %}
+{% set tf = s.instance_name | replace("-", "_") %}
+# Pub/Sub topic with a pull subscription, plus the service account and staging bucket for the Dataflow job.
+module "{{ tf }}_topic" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/pubsub?ref=v60.0.0"
+  project_id = var.project_id
+  name       = "{{ s.instance_name }}"
+{% if residency %}
+  # Message storage policy: message contents are stored and processed only in these regions.
+  regions    = [var.region]
+{% endif %}
+{% if cmek %}
+  kms_key    = "REPLACE_ME" # trellis: manual — Cloud KMS key name for the topic
+{% endif %}
+  subscriptions = {
+    "{{ s.instance_name }}-dataflow" = {
+      iam = {
+        "roles/pubsub.subscriber" = [module.{{ tf }}_dataflow_sa.iam_email]
+      }
+    }
+  }
+}
+
+module "{{ tf }}_dataflow_sa" {
+  source       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/iam-service-account?ref=v60.0.0"
+  project_id   = var.project_id
+  name         = "{{ s.instance_name }}-dataflow"
+  display_name = "Dataflow workers for {{ s.instance_name }}."
+  iam_project_roles = {
+    (var.project_id) = ["roles/dataflow.worker"]
+  }
+}
+
+module "{{ tf }}_dataflow_staging" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v60.0.0"
+  project_id = var.project_id
+  prefix     = var.project_id
+  name       = "{{ s.instance_name }}-dataflow"
+  location   = var.region
+{% if cmek %}
+  encryption_key = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the bucket's region
+{% endif %}
+  iam = {
+    "roles/storage.objectAdmin" = [module.{{ tf }}_dataflow_sa.iam_email]
+  }
+}
+
+{% endfor %}

@@ -1,0 +1,66 @@
+{% set parts = [
+  ("ml.custom-training-pipeline", "custom-training-pipeline.tf", "pipeline service account, artifact bucket and Docker repository for training images"),
+  ("ml.online-serving", "online-serving.tf", "serving service account and an empty prediction endpoint"),
+  ("ml.batch-prediction", "batch-prediction.tf", "batch service account, bucket and, for warehouse output, a BigQuery results dataset"),
+  ("ml.model-evaluation", "model-evaluation.tf", "BigQuery dataset for evaluation data and results"),
+  ("ml.rag-corpus", "rag-corpus.tf", "empty RAG Engine corpus and a bucket for source documents"),
+  ("ml.enterprise-search-app", "enterprise-search-app.tf", "Agent Search app with one empty unstructured data store"),
+  ("ml.vector-search", "vector-search.tf", "empty Vector Search index, a public index endpoint and a bucket for batch updates"),
+  ("ml.document-processing", "document-processing.tf", "Document AI processor with input and output buckets"),
+] %}
+{% set cmek = shared.get("security.cmek") == "yes" %}
+# ML and search infrastructure
+
+One Terraform root for the ML and search parts of the {{ manifest.client }} / {{ manifest.engagement }} engagement.
+It contains infrastructure only: no training, pipeline or application code. Modules come from
+Cloud Foundation Fabric v60.0.0; resources Fabric has no module for use the Google provider directly.
+
+## What is here
+
+| File | Instances | Creates |
+|---|---|---|
+{% for id, file, creates in parts if instances_of(id) %}
+| `{{ file }}` | {{ instances_of(id) | map(attribute="instance_name") | join(", ") }} | {{ creates }} |
+{% endfor %}
+| `variables.tf` | | inputs shared by the files above; a component file may declare further inputs of its own |
+| `versions.tf` | | Terraform and provider versions, provider settings |
+
+## Apply
+
+Apply order across roots: `infra/foundations` first if this repo has it, then this root and `infra/data` in
+either order. This root creates no project: `project_id` must name one that already exists.
+
+1. Search this directory for `trellis: manual` and replace each `REPLACE_ME` with the value described next to it.
+2. Create `terraform.tfvars` with `project_id` and any other variable `terraform plan` reports as missing.
+{% if cmek %}
+3. CMEK is required: create the Cloud KMS keys first, one per location used here, and grant the service agents of
+   Cloud Storage, BigQuery, Artifact Registry, the AI platform, Discovery Engine and Document AI (those this root
+   uses) the `roles/cloudkms.cryptoKeyEncrypterDecrypter` role on them. Pass the key names through the `*kms_key*`
+   variables.
+{% endif %}
+{{ 4 if cmek else 3 }}. Enable the APIs this root uses in the project (`aiplatform`, `storage`, `bigquery`, `artifactregistry`,
+   `discoveryengine`, `documentai`, as applicable) unless the foundations root already did.
+{{ 5 if cmek else 4 }}. Run:
+
+```shell
+terraform init
+terraform plan
+terraform apply
+```
+
+No backend is configured; add a `backend` block (for example a Cloud Storage bucket) before the first shared apply.
+
+## Manual steps
+
+{% for id, file, creates in parts if instances_of(id) %}
+### {{ catalogue.get(id).title }}
+
+{% for step in catalogue.get(id).manual_steps %}
+- {{ step }}
+{% endfor %}
+
+{% endfor %}
+## Windows
+
+Terraform downloads Cloud Foundation Fabric modules through git, and their paths exceed the default
+Windows limit. Run this once: `git config --global core.longpaths true`

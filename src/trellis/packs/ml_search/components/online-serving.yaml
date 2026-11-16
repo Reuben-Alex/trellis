@@ -1,19 +1,19 @@
 id: ml.online-serving
 domain: ml_search
 title: Online model serving
-description: A managed endpoint that serves predictions with autoscaling and monitoring.
+description: A managed endpoint that serves predictions with autoscaling and monitoring. The scaffold provides the endpoint and its service account; deploying a model to it is a manual step.
 signals:
 - model serving
 - prediction endpoint
 - real-time inference
 - model deployment
-generator: none
+generator: composed
 questions:
 - id: latency
   text: What response time is required?
   type: text
 - id: peak_qps
-  text: What peak request rate is expected?
+  text: What peak request rate is expected, in requests per second?
   type: text
 - id: gpu
   text: Does serving need GPUs?
@@ -21,3 +21,19 @@ questions:
   options:
   - 'yes'
   - 'no'
+- id: region
+  text: Which Google Cloud region will the ML workloads run in?
+  type: text
+  default: europe-west4
+  shared: ml.region
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+manual_steps:
+- Choose a numeric endpoint id (no leading zeros, at most 10 digits) and put it in infra/ml/online-serving.tf where it says REPLACE_ME.
+- Upload the model and deploy it to the endpoint with the machine type, replica counts and the serving service account; Terraform creates only the empty endpoint.
+- If serving needs GPUs, check the serving GPU quota for the chosen region and request an increase before the first deployment.

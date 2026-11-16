@@ -1,0 +1,53 @@
+{% set components = [
+  ("data.bigquery-warehouse", "bigquery-warehouse.tf", "BigQuery datasets (raw, curated, serving) per warehouse"),
+  ("data.batch-ingestion", "batch-ingestion.tf", "landing bucket, transfer service account and a Cloud Storage to BigQuery transfer"),
+  ("data.cdc-replication", "cdc-replication.tf", "Datastream connection profiles, private connection and stream"),
+  ("data.stream-processing", "stream-processing.tf", "Pub/Sub topic and subscription, Dataflow service account and staging bucket"),
+  ("data.sql-transformation", "sql-transformation.tf", "Dataform repository and its service account"),
+  ("data.orchestration", "orchestration.tf", "Managed Airflow (Cloud Composer 3) environment and its service account"),
+  ("data.governance-catalogue", "governance-catalogue.tf", "catalogue aspect type and policy tag taxonomy"),
+  ("data.bi-semantic-layer", "bi-semantic-layer.tf", "Looker (Google Cloud core) instance"),
+] %}
+# Data platform infrastructure
+
+One Terraform root for the data platform. It holds infrastructure only: SQL, DAGs and pipeline code live elsewhere.
+Modules come from Cloud Foundation Fabric, pinned to `v60.0.0`.
+
+## What is in it
+
+- `versions.tf`: Terraform and provider versions, provider configuration.
+- `variables.tf`: `project_id`, `region` and any secrets the components need.
+{% for id, file, what in components if instances_of(id) %}
+- `{{ file }}`: {{ what }} ({{ instances_of(id) | map(attribute="instance_name") | join(", ") }}).
+{% endfor %}
+
+## Apply order
+
+Apply `infra/foundations` first if the engagement has it: it creates the project, network and policies this root
+builds on. Then apply this root, then `infra/ml` if present.
+
+1. Search this directory for `trellis: manual` and supply every `REPLACE_ME` value. Do not put secrets in files;
+   reference Secret Manager versions or pass sensitive variables through `TF_VAR_...` environment variables.
+2. Configure a backend for the state (for example a `backend "gcs"` block) if the client has one.
+3. Run:
+
+```shell
+terraform init
+terraform plan -var project_id=PROJECT_ID -var region=REGION
+terraform apply -var project_id=PROJECT_ID -var region=REGION
+```
+
+## Manual steps
+
+{% for id, file, what in components if instances_of(id) %}
+### {{ catalogue.get(id).title }}
+
+{% for step in catalogue.get(id).manual_steps %}
+- {{ step }}
+{% endfor %}
+
+{% endfor %}
+## Windows
+
+Terraform downloads Cloud Foundation Fabric modules through git, and their paths exceed the default
+Windows limit. Run this once: `git config --global core.longpaths true`

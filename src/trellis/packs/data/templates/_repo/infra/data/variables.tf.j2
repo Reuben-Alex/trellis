@@ -1,0 +1,22 @@
+variable "project_id" {
+  description = "Project that holds the data platform. Created by infra/foundations or supplied by the client."
+  type        = string
+}
+
+variable "region" {
+  description = "Region for regional resources (buckets, Datastream, Dataform, Airflow, Looker)."
+  type        = string
+}
+{% if instances_of("data.bi-semantic-layer") %}
+
+variable "looker_oauth_client_id" {
+  description = "OAuth client id used by the Looker instance for sign-in."
+  type        = string
+}
+
+variable "looker_oauth_client_secret" {
+  description = "OAuth client secret used by the Looker instance. Pass it through TF_VAR_looker_oauth_client_secret; never commit it."
+  type        = string
+  sensitive   = true
+}
+{% endif %}

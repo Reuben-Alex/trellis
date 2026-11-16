@@ -7,7 +7,7 @@ signals:
 - project creation
 - project vending
 - billing and budgets
-generator: none
+generator: composed
 questions:
 - id: project_count
   text: Roughly how many projects are expected in the first year?
@@ -18,3 +18,6 @@ questions:
   options:
   - 'yes'
   - 'no'
+manual_steps:
+- "Link a billing account to the organization and put its id in billing_account."
+- "List the projects to create in project-factory.tf, with their parent folder and the APIs to enable."

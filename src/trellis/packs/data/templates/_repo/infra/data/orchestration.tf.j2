@@ -1,0 +1,40 @@
+{% set cmek = shared.get("security.cmek") == "yes" %}
+{% set sizes = {"small": "ENVIRONMENT_SIZE_SMALL", "medium": "ENVIRONMENT_SIZE_MEDIUM", "large": "ENVIRONMENT_SIZE_LARGE"} %}
+{% for o in instances_of("data.orchestration") %}
+{% set tf = o.instance_name | replace("-", "_") %}
+# Managed Airflow (Cloud Composer 3) environment and its service account.
+module "{{ tf }}_airflow_sa" {
+  source       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/iam-service-account?ref=v60.0.0"
+  project_id   = var.project_id
+  name         = "{{ o.instance_name }}-airflow"
+  display_name = "Airflow environment {{ o.instance_name }}."
+  iam_project_roles = {
+    (var.project_id) = ["roles/composer.worker"]
+  }
+}
+
+resource "google_composer_environment" "{{ tf }}" {
+  project = var.project_id
+  region  = var.region
+  name    = "{{ o.instance_name }}"
+
+  config {
+    environment_size = "{{ sizes.get(o.answers.get("environment_size"), sizes["small"]) }}"
+
+    software_config {
+      image_version = "composer-3-airflow-{{ "3" if o.answers.get("airflow_version") == "3" else "2" }}"
+    }
+
+    node_config {
+      service_account = module.{{ tf }}_airflow_sa.email
+    }
+{% if cmek %}
+
+    encryption_config {
+      kms_key_name = "REPLACE_ME" # trellis: manual — Cloud KMS key name in the environment's region; it can only be set at creation
+    }
+{% endif %}
+  }
+}
+
+{% endfor %}

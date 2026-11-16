@@ -1,14 +1,14 @@
 id: ml.enterprise-search-app
 domain: ml_search
 title: Enterprise search application
-description: A search application over the client's content with ranking and access control, without an agent.
+description: An Agent Search application over the client's content with ranking and access control, without an agent. The scaffold provides the search app and one unstructured data store.
 signals:
 - enterprise search
 - site search
 - document search
 - search application
 - knowledge search
-generator: none
+generator: composed
 questions:
 - id: sources
   text: Which content sources must be searchable?
@@ -22,3 +22,29 @@ questions:
 - id: user_count
   text: How many users will search?
   type: text
+- id: location
+  text: Which Agent Search location will the app and its data store use?
+  type: choice
+  options:
+  - global
+  - us
+  - eu
+- id: cmek
+  text: Does the client require customer-managed encryption keys (CMEK)?
+  type: choice
+  options:
+  - 'yes'
+  - 'no'
+  shared: security.cmek
+- id: data_residency
+  text: What data residency does the client require?
+  type: choice
+  options:
+  - none
+  - us
+  - eu
+  - in-country
+  shared: security.data_residency
+manual_steps:
+- Import content into the data store, or add further data stores and connectors for each source; Terraform creates the search app and one empty unstructured data store.
+- If results must respect source permissions, configure the identity provider and access control for the data store before importing content.
